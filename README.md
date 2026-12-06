@@ -38,7 +38,7 @@ hoi_quy_chinh_xac/
 ### Trạng thái và phân công
 
 | File (trong `hoi_quy_chinh_xac/`) | Trạng thái |
-|---|---|---|
+|---|---|
 | `giai_he.py` | rỗng, chờ code | 
 | `hoi_quy.py` | rỗng, chờ code | 
 | `nhap_du_lieu.py` | rỗng, chờ code | 
