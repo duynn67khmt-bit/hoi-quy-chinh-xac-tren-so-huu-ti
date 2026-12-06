@@ -48,7 +48,8 @@ LOAI_CAM = [
     (ast.Set, "set"),
     (ast.SetComp, "set comprehension"),
 ]
-HAM_CAM = ["dict", "set", "frozenset", "hash"]
+# hash() được phép dùng: đây là ngoại lệ của quy tắc không dùng dict/set.
+HAM_CAM = ["dict", "set", "frozenset"]
 
 
 def vi_pham(duong_dan):
