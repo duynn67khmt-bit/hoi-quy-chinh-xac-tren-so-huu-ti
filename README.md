@@ -12,7 +12,7 @@ so the same input always produces the same output. It needs only the Python 3 st
 
 ## Cấu trúc dự án
 
-Thư mục `hoi_quy_chinh_xac/` là **khung đặt sẵn tên file**: mọi file bên trong hiện **đang rỗng (0 byte)**, cả nhóm sẽ tự code từng file. Chưa có file nào trong khung này chạy được.
+Thư mục `hoi_quy_chinh_xac/` là **khung đặt sẵn tên file**, cả nhóm sẽ tự code từng file. File đánh ✅ trong bảng dưới đã code xong và qua CI; các file còn lại **đang rỗng (0 byte)**.
 
 ```
 hoi_quy_chinh_xac/
@@ -39,8 +39,8 @@ hoi_quy_chinh_xac/
 
 | File (trong `hoi_quy_chinh_xac/`) | Trạng thái |
 |---|---|
-| `giai_he.py` | rỗng, chờ code | 
-| `hoi_quy.py` | rỗng, chờ code | 
+| `giai_he.py` | ✅ hoàn thành (2026-12-06 15:14) | 
+| `hoi_quy.py` | ✅ hoàn thành (2026-12-06 15:48) | 
 | `nhap_du_lieu.py` | rỗng, chờ code | 
 | `main.py` | rỗng, chờ code | 
 | `chung_chi.py` | rỗng, chờ code | 
@@ -53,6 +53,8 @@ hoi_quy_chinh_xac/
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
+
+Thời gian hoàn thành là giờ Việt Nam (UTC+7) của commit cuối cùng sửa file đó trên `main`.
 
 Kết quả chấm thật của từng file: xem mục [Chấm tự động (CI)](#chấm-tự-động-ci).
 
