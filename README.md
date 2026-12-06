@@ -58,11 +58,11 @@ Kết quả chấm thật của từng file: xem mục [Chấm tự động (CI)
 
 ### Quy ước chung
 - Không dùng `if` / `elif` / `else`, kể cả `if` một dòng, `if` trong comprehension và `match` (theo cây trên, `kiem_rang_buoc.py` dùng để kiểm tra).
-- Không dùng dict, set hay nào khác, kể cả gọi `dict()`, `set()`, `frozenset()`.
+- Không dùng dict hay set: không viết `{'a': 1}`, `{1, 2}`, `{}`, dict comprehension hay set comprehension, và không gọi `dict()`, `set()`, `frozenset()`. Riêng `hash()` thì được dùng.
 - Chỉ dùng thư viện chuẩn Python, không gọi API.
 - Cùng dữ liệu luôn cho cùng kết quả.
 
-CI kiểm tự động các quy tắc trên cho mọi file `.py`.
+CI tự kiểm hai quy tắc đầu và phần "chỉ dùng thư viện chuẩn" (qua các dòng `import`) cho mọi file `.py`. Việc không gọi API và cùng dữ liệu cho cùng kết quả thì CI không kiểm được.
 
 Lưu ý về `lean/`: hiện mới có `ToiUu.lean` rỗng, **chưa** có `lakefile`, `lean-toolchain` hay Mathlib (project Lean cần được dựng riêng).
 
