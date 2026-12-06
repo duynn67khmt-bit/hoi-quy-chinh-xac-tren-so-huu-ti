@@ -37,22 +37,22 @@ hoi_quy_chinh_xac/
 
 ### Trạng thái và phân công
 
-| File (trong `hoi_quy_chinh_xac/`) | Trạng thái | Người code |
+| File (trong `hoi_quy_chinh_xac/`) | Trạng thái |
 |---|---|---|
-| `giai_he.py` | rỗng, chờ code | |
-| `hoi_quy.py` | rỗng, chờ code | |
-| `nhap_du_lieu.py` | rỗng, chờ code | |
-| `main.py` | rỗng, chờ code | |
-| `chung_chi.py` | rỗng, chờ code | |
-| `sinh_smt2.py` | rỗng, chờ code | |
-| `sinh_lean.py` | rỗng, chờ code | |
-| `doi_chieu_float.py` | rỗng, chờ code | |
-| `doi_chieu_chuan_hoa.py` | rỗng, chờ code | |
-| `kiem_rang_buoc.py` | rỗng, chờ code | |
-| `kiem_tra.py` | rỗng, chờ code | |
-| `du_lieu/NGUON.md` | rỗng, chờ code | |
-| `z3/toi_uu.smt2` | rỗng, chờ code | |
-| `lean/ToiUu.lean` | rỗng, chờ code | |
+| `giai_he.py` | rỗng, chờ code | 
+| `hoi_quy.py` | rỗng, chờ code | 
+| `nhap_du_lieu.py` | rỗng, chờ code | 
+| `main.py` | rỗng, chờ code | 
+| `chung_chi.py` | rỗng, chờ code | 
+| `sinh_smt2.py` | rỗng, chờ code | 
+| `sinh_lean.py` | rỗng, chờ code | 
+| `doi_chieu_float.py` | rỗng, chờ code | 
+| `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
+| `kiem_rang_buoc.py` | rỗng, chờ code | 
+| `kiem_tra.py` | rỗng, chờ code | 
+| `du_lieu/NGUON.md` | rỗng, chờ code | 
+| `z3/toi_uu.smt2` | rỗng, chờ code | 
+| `lean/ToiUu.lean` | rỗng, chờ code | 
 
 Kết quả chấm thật của từng file: xem mục [Chấm tự động (CI)](#chấm-tự-động-ci).
 
