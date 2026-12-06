@@ -58,7 +58,7 @@ Kết quả chấm thật của từng file: xem mục [Chấm tự động (CI)
 
 ### Quy ước chung
 - Không dùng `if` / `elif` / `else`, kể cả `if` một dòng, `if` trong comprehension và `match` (theo cây trên, `kiem_rang_buoc.py` dùng để kiểm tra).
-- Không dùng dict, set hay bảng băm (hash map) nào khác, kể cả gọi `dict()`, `set()`, `frozenset()`, `hash()`.
+- Không dùng dict, set hay nào khác, kể cả gọi `dict()`, `set()`, `frozenset()`.
 - Chỉ dùng thư viện chuẩn Python, không gọi API.
 - Cùng dữ liệu luôn cho cùng kết quả.
 
