@@ -1,6 +1,9 @@
+from fractions import Fraction
+
+
 def ghep(A, b):
     """Ghép thành ma trận mở rộng [A | b]."""
-    return [list(hang) + [cot] for hang, cot in zip(A, b)]
+    return [[Fraction(x) for x in hang] + [Fraction(cot)] for hang, cot in zip(A, b)]
 
 
 def chon_chot(M, c):
