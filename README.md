@@ -43,7 +43,7 @@ hoi_quy_chinh_xac/
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-06 15:48) | 
 | `nhap_du_lieu.py` | rỗng, chờ code | 
 | `main.py` | rỗng, chờ code | 
-| `chung_chi.py` | rỗng, chờ code | 
+| `chung_chi.py` | ✅ hoàn thành (2026-12-06 16:20) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_chieu_float.py` | rỗng, chờ code | 
