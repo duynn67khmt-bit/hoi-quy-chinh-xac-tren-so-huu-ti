@@ -34,6 +34,7 @@ def tich_vo_huong(u, v):
 
 def hoi_quy(rows):
     """Trả w sao cho (XᵀX)·w = Xᵀy."""
+    assert len(rows) > 0, "hoi_quy: dữ liệu rỗng, cần ít nhất một hàng"
     X = ma_tran_X(rows)
     y = vector_y(rows)
 
