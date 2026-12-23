@@ -39,17 +39,17 @@ hoi_quy_chinh_xac/
 
 | File (trong `hoi_quy_chinh_xac/`) | Trạng thái |
 |---|---|
-| `giai_he.py` | ✅ hoàn thành (2026-12-06 15:14) | 
-| `hoi_quy.py` | ✅ hoàn thành (2026-12-06 15:48) | 
+| `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
+| `hoi_quy.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `nhap_du_lieu.py` | rỗng, chờ code | 
 | `main.py` | rỗng, chờ code | 
-| `chung_chi.py` | ✅ hoàn thành (2026-12-06 16:20) | 
+| `chung_chi.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_chieu_float.py` | rỗng, chờ code | 
 | `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
 | `kiem_rang_buoc.py` | rỗng, chờ code | 
-| `kiem_tra.py` | rỗng, chờ code | 
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
