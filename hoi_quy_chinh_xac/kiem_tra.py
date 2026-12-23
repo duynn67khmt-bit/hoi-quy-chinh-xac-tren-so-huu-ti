@@ -85,4 +85,11 @@ assert kiem_chung(
     [-1.3333333333333333, 0.0]
 ) is False, "kiem_chung: nghiệm float gần đúng phải trả False"
 
+# 11) w thừa phần tử phải báo lỗi, không được âm thầm bỏ phần thừa
+try:
+    ket_qua = kiem_chung(bon_diem, [F(9, 10), F(9, 10), F(5)])
+except AssertionError:
+    ket_qua = "báo lỗi"
+assert ket_qua == "báo lỗi", "kiem_chung: w thừa phần tử phải báo lỗi"
+
 print("kiem_tra: tất cả đều đạt")
