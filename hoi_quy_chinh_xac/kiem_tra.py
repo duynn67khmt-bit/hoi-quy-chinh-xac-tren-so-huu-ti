@@ -3,6 +3,7 @@ from fractions import Fraction as F
 
 from giai_he import giai
 from hoi_quy import hoi_quy
+from chung_chi import kiem_chung
 
 def nhan(A, w):
     """Tính A·w, để thay nghiệm ngược lại vào hệ."""
@@ -61,5 +62,34 @@ assert hoi_quy([
     ["1", "0.3"],
     ["2", "0.5"]
 ]) == [F(1, 10), F(1, 5)], "hoi_quy: đọc chuỗi sai"
+
+# ---------- chung_chi.py ----------
+
+# 8) Nghiệm đúng của 4 điểm (0,1), (1,2), (2,2), (3,4) phải trả True
+bon_diem = [
+    [F(0), F(1)],
+    [F(1), F(2)],
+    [F(2), F(2)],
+    [F(3), F(4)]
+]
+
+assert kiem_chung(bon_diem, [F(9, 10), F(9, 10)]) is True, "kiem_chung: nghiệm đúng phải trả True"
+
+# 9) Cùng dữ liệu, nghiệm lệch 1/1000 phải trả False
+assert kiem_chung(bon_diem, [F(9, 10) + F(1, 1000), F(9, 10)]) is False, "kiem_chung: nghiệm lệch 1/1000 phải trả False"
+
+# 10) Nghiệm float gần đúng phải trả False, sai số làm tròn không được che phần dư.
+#     Giữ y là F(-4, 3): viết -4/3 sẽ ra float bằng đúng w[0], test không còn tác dụng.
+assert kiem_chung(
+    [[F(4), F(-4, 3)], [F(-1), F(-4, 3)]],
+    [-1.3333333333333333, 0.0]
+) is False, "kiem_chung: nghiệm float gần đúng phải trả False"
+
+# 11) w thừa phần tử phải báo lỗi, không được âm thầm bỏ phần thừa
+try:
+    ket_qua = kiem_chung(bon_diem, [F(9, 10), F(9, 10), F(5)])
+except AssertionError:
+    ket_qua = "báo lỗi"
+assert ket_qua == "báo lỗi", "kiem_chung: w thừa phần tử phải báo lỗi"
 
 print("kiem_tra: tất cả đều đạt")

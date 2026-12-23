@@ -39,17 +39,17 @@ hoi_quy_chinh_xac/
 
 | File (trong `hoi_quy_chinh_xac/`) | Trạng thái |
 |---|---|
-| `giai_he.py` | ✅ hoàn thành (2026-12-06 15:14) | 
-| `hoi_quy.py` | ✅ hoàn thành (2026-12-06 15:48) | 
+| `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
+| `hoi_quy.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `nhap_du_lieu.py` | rỗng, chờ code | 
 | `main.py` | rỗng, chờ code | 
-| `chung_chi.py` | ✅ hoàn thành (2026-12-06 16:20) | 
+| `chung_chi.py` | ✅ hoàn thành (2026-12-23 20:22) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_chieu_float.py` | rỗng, chờ code | 
 | `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
 | `kiem_rang_buoc.py` | rỗng, chờ code | 
-| `kiem_tra.py` | rỗng, chờ code | 
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-23 20:22) | 
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
@@ -93,7 +93,7 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `hoi_quy.py` | `hoi_quy(rows)`: mỗi hàng là x₁ … xₖ, y (cột cuối là y); trả w = [hệ số chặn, w₁, …, wₖ] |
 | `nhap_du_lieu.py` | `doc(tep)`: đọc CSV có dòng tiêu đề, trả các hàng `Fraction` |
 | `main.py` | chạy được bằng `python3 main.py`, không cần tham số |
-| `chung_chi.py` | `kiem_chung(rows, w)`: `True` khi Xᵀ(Xw − y) = 0 đúng tuyệt đối, ngược lại `False` |
+| `chung_chi.py` | `kiem_chung(rows, w)`: `True` khi Xᵀ(Xw − y) = 0 đúng tuyệt đối, ngược lại `False`; `w` sai số phần tử thì ném `AssertionError` |
 | `sinh_smt2.py` | `sinh_smt2(rows, w)`: trả văn bản SMT-LIB hỏi "có v ≠ w nào mà SSE(v) ≤ SSE(w) không" |
 | `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
 | `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py`, `kiem_tra.py` | chạy được không cần tham số |

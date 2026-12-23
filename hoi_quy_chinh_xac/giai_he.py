@@ -28,6 +28,9 @@ def tru_hang(hang, hang_chot, he_so):
 def giai(A, b):
     """Giải A·w = b, trả về list Fraction."""
     n = len(A)
+    # Kiểm kích thước trước khi ghép, vì zip trong ghep sẽ âm thầm cắt bớt dữ liệu lệch
+    assert all(len(hang) == n for hang in A), f"giai: A phải là ma trận vuông ({n} hàng thì mỗi hàng phải có {n} phần tử)"
+    assert len(b) == n, f"giai: b có {len(b)} phần tử, phải bằng số hàng của A ({n})"
     M = ghep(A, b)
 
     # Khử Gauss-Jordan
