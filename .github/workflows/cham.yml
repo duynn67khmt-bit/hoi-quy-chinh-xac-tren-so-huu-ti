@@ -18,8 +18,24 @@ jobs:
       - name: Cài Z3
         run: sudo apt-get update -q && sudo apt-get install -y -q z3
 
+      # Python của Ubuntu không cho pip cài thẳng vào hệ thống, nên dùng môi trường ảo .venv.
+      # Dòng cuối làm cho `python3` ở mọi bước sau là Python trong .venv.
+      - name: Đóng gói và cài thư viện bằng pip, kèm Pytest
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python3 -m pip install -e ".[test]"
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
       - name: Phiên bản công cụ
-        run: python3 --version && z3 --version
+        run: python3 --version && z3 --version && python3 -m pytest --version
+
+      # Đứng ngoài repo, nên chỉ chạy được khi gói đã cài đúng bằng pip.
+      - name: Dùng thử thư viện từ ngoài repo
+        working-directory: ${{ runner.temp }}
+        run: python3 -m hoi_quy_chinh_xac.main
 
       - name: Chấm (bảng kết quả ở trang Summary của lần chạy)
         run: python3 cong_cu/cham.py
+
+      - name: Chạy mọi test bằng Pytest
+        run: python3 -m pytest -v
