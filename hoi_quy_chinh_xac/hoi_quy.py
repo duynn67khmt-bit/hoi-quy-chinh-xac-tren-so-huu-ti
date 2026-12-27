@@ -1,6 +1,6 @@
 
 from fractions import Fraction
-from giai_he import giai
+from hoi_quy_chinh_xac.giai_he import giai
 
 
 def ma_tran_X(rows):

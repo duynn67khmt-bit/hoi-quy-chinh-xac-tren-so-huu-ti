@@ -10,10 +10,10 @@ import glob
 import os
 from fractions import Fraction
 
-from nhap_du_lieu import doc
-from hoi_quy import hoi_quy, ma_tran_X, vector_y, tich_vo_huong
-from chung_chi import kiem_chung
-from kiem_rang_buoc import kiem_tra_tep
+from hoi_quy_chinh_xac.nhap_du_lieu import doc
+from hoi_quy_chinh_xac.hoi_quy import hoi_quy, ma_tran_X, vector_y, tich_vo_huong
+from hoi_quy_chinh_xac.chung_chi import kiem_chung
+from hoi_quy_chinh_xac.kiem_rang_buoc import kiem_tra_tep
 
 # Thư mục chứa main.py, để tìm du_lieu/ đúng chỗ dù chạy lệnh từ thư mục nào.
 THU_MUC = os.path.dirname(os.path.abspath(__file__))

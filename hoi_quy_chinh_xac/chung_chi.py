@@ -1,5 +1,5 @@
 from fractions import Fraction
-from hoi_quy import ma_tran_X, vector_y, chuyen_vi, tich_vo_huong
+from hoi_quy_chinh_xac.hoi_quy import ma_tran_X, vector_y, chuyen_vi, tich_vo_huong
 
 
 def kiem_chung(rows, w):
