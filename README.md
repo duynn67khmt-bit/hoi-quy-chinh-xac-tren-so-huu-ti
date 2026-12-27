@@ -31,18 +31,19 @@ python3 hoi_quy_chinh_xac/main.py       # chạy cả quy trình
 Cài xong thì gọi được thư viện từ bất kỳ thư mục nào:
 
 ```python
-from hoi_quy_chinh_xac import hoi_quy, kiem_chung
+from hoi_quy_chinh_xac import du_hang_cot, hoi_quy, kiem_chung
 
 rows = [["0", "1"], ["1", "2"], ["2", "2"], ["3", "4"]]   # mỗi hàng: x, y
+du_hang_cot(rows)                                         # True: nghiệm tối ưu là duy nhất
 w = hoi_quy(rows)                                         # [Fraction(9, 10), Fraction(9, 10)]
-kiem_chung(rows, w)                                       # True
+kiem_chung(rows, w)                                       # True: w đúng là nghiệm tối ưu
 ```
 
 Dữ liệu nằm trong file CSV thì đọc bằng `doc("ten_file.csv")`, cũng import từ `hoi_quy_chinh_xac`.
 
 ## Cấu trúc dự án
 
-Thư mục `hoi_quy_chinh_xac/` là **khung đặt sẵn tên file**, cả nhóm sẽ tự code từng file. File đánh ✅ trong bảng dưới đã code xong và qua CI; các file còn lại **đang rỗng (0 byte)**.
+Thư mục `hoi_quy_chinh_xac/` chứa phần triển khai của nhóm. Trong bảng dưới, ✅ đánh dấu các file đã có mã. Các file còn lại **đang rỗng (0 byte)**.
 
 ```
 pyproject.toml          cấu hình đóng gói (pip) và Pytest
@@ -71,18 +72,18 @@ hoi_quy_chinh_xac/
 
 | File (trong `hoi_quy_chinh_xac/`) | Trạng thái |
 |---|---|
-| `__init__.py` | ✅ hoàn thành (2026-12-27 15:12) | 
+| `__init__.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
-| `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:12) | 
-| `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-27 14:13) | 
-| `main.py` | ✅ hoàn thành (2026-12-27 15:12), sau này ghi thêm file `.smt2` và `.lean` | 
-| `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:12) | 
+| `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:23) | 
+| `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-27 15:03) | 
+| `main.py` | ✅ hoàn thành (2026-12-27 15:23), sau này ghi thêm file `.smt2` và `.lean` | 
+| `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_chieu_float.py` | rỗng, chờ code | 
 | `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
-| `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-27 14:48) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-27 15:12) | 
+| `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-27 15:23) | 
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
@@ -94,11 +95,12 @@ Kết quả chấm thật của từng file: xem mục [Chấm tự động (CI)
 ### Quy ước chung
 - Không dùng `if` / `elif` / `else`, kể cả `if` một dòng, `if` trong comprehension và `match` (theo cây trên, `kiem_rang_buoc.py` dùng để kiểm tra).
 - Không dùng dict hay set: không viết `{'a': 1}`, `{1, 2}`, `{}`, dict comprehension hay set comprehension, và không gọi `dict()`, `set()`, `frozenset()`. Riêng `hash()` thì được dùng.
-- Chỉ dùng thư viện chuẩn Python, không gọi API. Pytest là **ngoại lệ duy nhất**: chỉ dùng để chạy test, không file nào được import nó.
-- File trong khung import nhau theo tên gói: `from hoi_quy_chinh_xac.giai_he import giai`, không viết `from giai_he import giai`.
+- Chỉ dùng thư viện chuẩn Python và gói nội bộ của dự án (`hoi_quy_chinh_xac`, `rational_regression`). Cả `kiem_rang_buoc.py` và CI đều cho phép `import json`. Vẫn cấm gọi API.
+- Pytest là **ngoại lệ duy nhất** ngoài thư viện chuẩn: chỉ dùng để chạy test, không file nào được import nó.
+- File trong khung import nhau theo tên gói: `from hoi_quy_chinh_xac.giai_he import giai`, không viết `from giai_he import giai`. Cả `kiem_rang_buoc.py` và CI đều bắt lỗi này.
 - Cùng dữ liệu luôn cho cùng kết quả.
 
-CI tự kiểm hai quy tắc đầu, phần "chỉ dùng thư viện chuẩn" và cách import theo tên gói (qua các dòng `import`) cho mọi file `.py`. Việc không gọi API và cùng dữ liệu cho cùng kết quả thì CI không kiểm được.
+CI kiểm hai quy tắc đầu và các lệnh `import` trong các file Python đã có mã thuộc danh sách `DAC_TA` của `cong_cu/cham.py`, cùng các file `.py` nằm ngay trong `cong_cu/`, `tests/` và `rational_regression/`. CI không kiểm việc gọi API hay tính lặp lại của kết quả.
 
 Lưu ý về `lean/`: hiện mới có `ToiUu.lean` rỗng, **chưa** có `lakefile`, `lean-toolchain` hay Mathlib (project Lean cần được dựng riêng).
 
@@ -123,12 +125,12 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 
 | File | Phải có |
 |---|---|
-| `__init__.py` | `from hoi_quy_chinh_xac import doc, giai, hoi_quy, kiem_chung` phải dùng được |
+| `__init__.py` | `from hoi_quy_chinh_xac import doc, du_hang_cot, giai, hoi_quy, kiem_chung` phải dùng được |
 | `giai_he.py` | `giai(A, b)`: giải A·w = b, trả list `Fraction` |
-| `hoi_quy.py` | `hoi_quy(rows)`: mỗi hàng là x₁ … xₖ, y (cột cuối là y); trả w = [hệ số chặn, w₁, …, wₖ] |
-| `nhap_du_lieu.py` | `doc(tep)`: đọc CSV có dòng tiêu đề, trả các hàng `Fraction` |
-| `main.py` | chạy được bằng `python3 main.py`, không cần tham số |
-| `chung_chi.py` | `kiem_chung(rows, w)`: `True` khi Xᵀ(Xw − y) = 0 đúng tuyệt đối, ngược lại `False`; `w` sai số phần tử thì ném `AssertionError` |
+| `hoi_quy.py` | `hoi_quy(rows)` nhận các hàng x₁ … xₖ, y và trả w = [hệ số chặn, w₁, …, wₖ]. Các hàng khác số cột gây lỗi `ValueError`. |
+| `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction` và báo `ValueError` kèm số dòng nếu số cột khác tiêu đề. |
+| `main.py` | Chạy `python3 main.py` không cần tham số để xem nghiệm và kết quả kiểm tra tính tối ưu, tính duy nhất. |
+| `chung_chi.py` | `kiem_chung(rows, w)` trả `True` khi và chỉ khi Xᵀ(Xw − y) = 0 chính xác. Nếu `w` sai số phần tử, hàm báo `AssertionError`. `du_hang_cot(rows)` kiểm tra các cột của X, kể cả cột 1 ứng với hệ số chặn, có độc lập tuyến tính hay không. Nghiệm tối ưu là duy nhất khi và chỉ khi X đủ hạng cột. |
 | `sinh_smt2.py` | `sinh_smt2(rows, w)`: trả văn bản SMT-LIB hỏi "có v ≠ w nào mà SSE(v) ≤ SSE(w) không" |
 | `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
 | `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py` | chạy được không cần tham số |

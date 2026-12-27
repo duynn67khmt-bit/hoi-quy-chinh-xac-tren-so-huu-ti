@@ -150,13 +150,13 @@ NGHIEM = [F(9, 10), F(9, 10)]
 
 def cham_init():
     lenh = (
-        f"from {GOI} import doc, giai, hoi_quy, kiem_chung\n"
+        f"from {GOI} import doc, du_hang_cot, giai, hoi_quy, kiem_chung\n"
         "diem = [['0', '1'], ['1', '2'], ['2', '2'], ['3', '4']]\n"
-        "print(*hoi_quy(diem), kiem_chung(diem, hoi_quy(diem)))\n"
+        "print(*hoi_quy(diem), kiem_chung(diem, hoi_quy(diem)), du_hang_cot(diem))\n"
     )
     kq = subprocess.run([sys.executable, "-c", lenh], cwd=GOC, capture_output=True, text=True, timeout=300)
-    T.assertEqual(kq.stdout.split(), ["9/10", "9/10", "True"],
-                  f"from {GOI} import doc, giai, hoi_quy, kiem_chung phải dùng được: "
+    T.assertEqual(kq.stdout.split(), ["9/10", "9/10", "True", "True"],
+                  f"from {GOI} import doc, du_hang_cot, giai, hoi_quy, kiem_chung phải dùng được: "
                   + (kq.stderr.strip().splitlines() or [kq.stdout.strip()])[-1])
 
 

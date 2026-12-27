@@ -12,7 +12,7 @@ from fractions import Fraction as F
 
 from hoi_quy_chinh_xac.giai_he import giai
 from hoi_quy_chinh_xac.hoi_quy import hoi_quy
-from hoi_quy_chinh_xac.chung_chi import kiem_chung
+from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
 from hoi_quy_chinh_xac.nhap_du_lieu import doc
 from hoi_quy_chinh_xac.kiem_rang_buoc import kiem_tra_tep
 
@@ -30,13 +30,13 @@ def nhan(A, w):
     return [sum(a * x for a, x in zip(hang, w)) for hang in A]
 
 
-def nem_loi(loai_loi, ham, *tham_so):
-    """True nếu gọi ham(*tham_so) ném đúng loại lỗi loai_loi, False nếu chạy êm."""
+def bat_loi(ham, *tham_so):
+    """Gọi ham(*tham_so), trả về lỗi mà nó ném ra, hoặc None nếu chạy êm."""
     try:
         ham(*tham_so)
-    except loai_loi:
-        return True
-    return False
+    except Exception as loi:
+        return loi
+    return None
 
 
 # ---------- giai_he.py ----------
@@ -67,9 +67,8 @@ def test_giai_he_3x3():
 
 # 4) Ma trận suy biến phải ném ZeroDivisionError
 def test_giai_ma_tran_suy_bien():
-    assert nem_loi(
-        ZeroDivisionError, giai, [[F(1), F(2)], [F(2), F(4)]], [F(3), F(6)]
-    ), "giai: ma trận suy biến phải ném ZeroDivisionError"
+    loi = bat_loi(giai, [[F(1), F(2)], [F(2), F(4)]], [F(3), F(6)])
+    assert isinstance(loi, ZeroDivisionError), "giai: ma trận suy biến phải ném ZeroDivisionError"
 
 
 # ---------- hoi_quy.py ----------
@@ -123,41 +122,100 @@ def test_kiem_chung_nghiem_float():
 
 # 11) w thừa phần tử phải báo lỗi, không được âm thầm bỏ phần thừa
 def test_kiem_chung_w_thua_phan_tu():
-    assert nem_loi(
-        AssertionError, kiem_chung, BON_DIEM, [F(9, 10), F(9, 10), F(5)]
-    ), "kiem_chung: w thừa phần tử phải báo lỗi"
+    loi = bat_loi(kiem_chung, BON_DIEM, [F(9, 10), F(9, 10), F(5)])
+    assert isinstance(loi, AssertionError), "kiem_chung: w thừa phần tử phải báo lỗi"
+
+
+# 12) Hai nghiệm khác nhau cùng tối ưu khi x trùng với cột hệ số chặn
+def test_hai_nghiem_cung_toi_uu():
+    trung_cot = [[1, 2], [1, 4]]
+    assert kiem_chung(trung_cot, [3, 0]) is True, "kiem_chung: [3, 0] cũng là nghiệm tối ưu"
+    assert kiem_chung(trung_cot, [2, 1]) is True, "kiem_chung: [2, 1] cũng là nghiệm tối ưu"
+    assert du_hang_cot(trung_cot) is False, "du_hang_cot: nghiệm không duy nhất phải trả False"
+
+
+# 13) Thiếu hạng: một cột là bội của cột khác, hoặc ít hàng hơn số cột (kể cả cột 1)
+def test_du_hang_cot_thieu_hang():
+    assert du_hang_cot([[1, 2, 3], [2, 4, 7], [3, 6, 8]]) is False, "du_hang_cot: x2 = 2·x1 phải trả False"
+    assert du_hang_cot([[0, 1, 3], [1, 0, 4]]) is False, "du_hang_cot: hai hàng, ba cột phải trả False"
+
+
+# 14) Đủ hạng, kể cả khi hai cột chỉ lệch nhau 1/10^30
+def test_du_hang_cot_du_hang():
+    assert du_hang_cot(BON_DIEM) is True, "du_hang_cot: 4 điểm phải trả True"
+    assert du_hang_cot([[0, 0, 1], [1, 1, 2], [2, 2 + F(1, 10**30), 3]]) is True, \
+        "du_hang_cot: hai cột lệch 1/10^30 vẫn là đủ hạng"
+
+
+# 15) Dữ liệu truyền trực tiếp cũng phải có số cột đồng nhất
+def test_hang_lech_so_cot():
+    for lech_cot in ([[0, 1], [1, 999, 3], [2, 5]], [[0, 1], [3], [2, 5]]):
+        assert isinstance(bat_loi(hoi_quy, lech_cot), ValueError), "hoi_quy: hàng lệch số cột phải báo lỗi"
+        assert isinstance(bat_loi(kiem_chung, lech_cot, [1, 2]), ValueError), \
+            "kiem_chung: hàng lệch số cột phải báo lỗi"
+        assert isinstance(bat_loi(du_hang_cot, lech_cot), ValueError), "du_hang_cot: hàng lệch số cột phải báo lỗi"
 
 
 # ---------- nhap_du_lieu.py ----------
 # tmp_path là thư mục tạm Pytest tự tạo riêng cho từng test, chỉ cần ghi tên nó làm tham số.
 
-# 12) Đọc file mẫu: bỏ tiêu đề, ra đúng các số Fraction
+# 16) Đọc file mẫu: bỏ tiêu đề, ra đúng các số Fraction
 def test_doc_file_mau(tmp_path):
     tep = tmp_path / "a.csv"
     tep.write_text("x,y\n0.1,1/3\n2,-3\n", encoding="utf-8")
     assert doc(tep) == [[F(1, 10), F(1, 3)], [F(2), F(-3)]], "doc: đọc file mẫu sai"
 
 
-# 13) Dòng trống và dòng chỉ có dấu phẩy phải bị bỏ qua
+# 17) Dòng trống và dòng chỉ có dấu phẩy phải bị bỏ qua
 def test_doc_bo_dong_trong(tmp_path):
     tep = tmp_path / "a.csv"
     tep.write_text("x,y\n0.1,1/3\n\n,\n2,-3\n", encoding="utf-8")
     assert doc(tep) == [[F(1, 10), F(1, 3)], [F(2), F(-3)]], "doc: không bỏ dòng trống"
 
 
+# 18) Hàng thừa cột phải báo lỗi kèm đúng số dòng, tính cả dòng trống
+def test_doc_hang_thua_cot(tmp_path):
+    tep = tmp_path / "a.csv"
+    tep.write_text("x,y\n0,1\n\n1,999,3\n2,5\n", encoding="utf-8")
+    loi = bat_loi(doc, tep)
+    assert isinstance(loi, ValueError) and "dòng 4" in str(loi), "doc: hàng thừa cột phải báo lỗi ở dòng 4"
+
+
+# 19) Hàng đầu thiếu cột so với tiêu đề cũng phải báo lỗi
+def test_doc_hang_thieu_cot(tmp_path):
+    tep = tmp_path / "a.csv"
+    tep.write_text("x,y\n1\n", encoding="utf-8")
+    loi = bat_loi(doc, tep)
+    assert isinstance(loi, ValueError) and "dòng 2" in str(loi), "doc: hàng thiếu cột phải báo lỗi ở dòng 2"
+
+
 # ---------- kiem_rang_buoc.py ----------
 
-# 14) File có if phải bị bắt, đúng số dòng
+# 20) File có if phải bị bắt, đúng số dòng, kể cả if viết trên một dòng
 def test_kiem_tra_tep_bat_if(tmp_path):
     tep = tmp_path / "co_if.py"
     tep.write_text("x = 1\nif x:\n    x = 2\n", encoding="utf-8")
     assert kiem_tra_tep(tep) == ["dòng 2: if/elif/else"], "kiem_tra_tep: không bắt được if"
+    tep.write_text("if x: print(x)", encoding="utf-8")
+    assert kiem_tra_tep(tep) == ["dòng 1: if/elif/else"], "kiem_tra_tep: không bắt được if một dòng"
 
 
-# 15) File sạch phải trả list rỗng
+# 21) Import thư viện ngoài, hoặc import file của nhóm bằng tên trần, đều là vi phạm
+def test_kiem_tra_tep_bat_import_sai(tmp_path):
+    tep = tmp_path / "import_sai.py"
+    for lenh in ("import numpy", "from giai_he import giai"):
+        tep.write_text(lenh, encoding="utf-8")
+        assert len(kiem_tra_tep(tep)) == 1, f"kiem_tra_tep: không bắt được `{lenh}`"
+
+
+# 22) File sạch phải trả list rỗng: thư viện chuẩn (kể cả json) và gói nội bộ đều được import
 def test_kiem_tra_tep_file_sach(tmp_path):
     tep = tmp_path / "sach.py"
-    tep.write_text("x = [1, 2]\nprint(sum(x))\n", encoding="utf-8")
+    tep.write_text(
+        "import json\n"
+        "from rational_regression import fit_linear\n"
+        "from hoi_quy_chinh_xac.giai_he import giai\n"
+        "print(sum([1, 2]))\n", encoding="utf-8")
     assert kiem_tra_tep(tep) == [], "kiem_tra_tep: file sạch mà vẫn báo vi phạm"
 
 
