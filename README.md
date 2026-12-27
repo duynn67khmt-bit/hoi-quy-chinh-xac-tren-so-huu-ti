@@ -5,17 +5,49 @@ Dự án bài tập lớn của (Ng Duy, Hữu Phước, Phúc Thiện)
 
 Hồi quy bình phương tối thiểu tính **chính xác tuyệt đối** bằng số hữu tỉ (`fractions.Fraction`):
 không dùng số thực dấu phẩy động, không làm tròn, cùng dữ liệu luôn cho cùng kết quả.
-Chỉ dùng thư viện chuẩn Python 3, không cần cài thêm gói hay API nào.
+Chỉ dùng thư viện chuẩn Python 3, không gọi API nào. Riêng việc chạy test cần thêm Pytest.
 
 Least-squares regression computed exactly with rational numbers. It uses no floating point,
-so the same input always produces the same output. It needs only the Python 3 standard library.
+so the same input always produces the same output. It needs only the Python 3 standard library
+(running the tests also needs Pytest).
+
+## Cài đặt và chạy
+
+Cần Python ≥ 3.10. Làm một lần, ở thư mục gốc của repo:
+
+```bash
+python3 -m venv .venv                   # môi trường riêng cho dự án
+source .venv/bin/activate               # Windows: .venv\Scripts\activate
+python3 -m pip install -e ".[test]"     # cài thư viện của nhóm, kèm Pytest
+```
+
+Trên Windows thì gõ `python` thay cho `python3`. Nhờ `-e`, pip trỏ thẳng vào thư mục này, nên sửa code xong là có hiệu lực ngay, không phải cài lại. Chỉ dùng thư viện, không chạy test, thì `python3 -m pip install .` là đủ.
+
+```bash
+python3 -m pytest                       # chạy mọi test
+python3 hoi_quy_chinh_xac/main.py       # chạy cả quy trình
+```
+
+Cài xong thì gọi được thư viện từ bất kỳ thư mục nào:
+
+```python
+from hoi_quy_chinh_xac import hoi_quy, kiem_chung
+
+rows = [["0", "1"], ["1", "2"], ["2", "2"], ["3", "4"]]   # mỗi hàng: x, y
+w = hoi_quy(rows)                                         # [Fraction(9, 10), Fraction(9, 10)]
+kiem_chung(rows, w)                                       # True
+```
+
+Dữ liệu nằm trong file CSV thì đọc bằng `doc("ten_file.csv")`, cũng import từ `hoi_quy_chinh_xac`.
 
 ## Cấu trúc dự án
 
 Thư mục `hoi_quy_chinh_xac/` là **khung đặt sẵn tên file**, cả nhóm sẽ tự code từng file. File đánh ✅ trong bảng dưới đã code xong và qua CI; các file còn lại **đang rỗng (0 byte)**.
 
 ```
+pyproject.toml          cấu hình đóng gói (pip) và Pytest
 hoi_quy_chinh_xac/
+├─ __init__.py          các hàm chính của thư viện
 ├─ giai_he.py           lõi
 ├─ hoi_quy.py           lõi
 ├─ nhap_du_lieu.py      CSV → Fraction
@@ -26,7 +58,7 @@ hoi_quy_chinh_xac/
 ├─ doi_chieu_float.py   chính xác vs float
 ├─ doi_chieu_chuan_hoa.py  thô vs chuẩn hóa
 ├─ kiem_rang_buoc.py    không if, chỉ stdlib
-├─ kiem_tra.py          test riêng của nhóm
+├─ kiem_tra.py          test riêng của nhóm (Pytest)
 ├─ du_lieu/             số liệu do thầy đưa (tạm thời chưa có file .csv)
 │  └─ NGUON.md          nguồn, ngày tải
 ├─ z3/
@@ -39,17 +71,18 @@ hoi_quy_chinh_xac/
 
 | File (trong `hoi_quy_chinh_xac/`) | Trạng thái |
 |---|---|
+| `__init__.py` | ✅ hoàn thành (2026-12-27 15:12) | 
 | `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
-| `hoi_quy.py` | ✅ hoàn thành (2026-12-23 20:21) | 
-| `nhap_du_lieu.py` | rỗng, chờ code | 
-| `main.py` | rỗng, chờ code | 
-| `chung_chi.py` | ✅ hoàn thành (2026-12-23 20:22) | 
+| `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:12) | 
+| `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-27 14:13) | 
+| `main.py` | ✅ hoàn thành (2026-12-27 15:12), sau này ghi thêm file `.smt2` và `.lean` | 
+| `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:12) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_chieu_float.py` | rỗng, chờ code | 
 | `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
-| `kiem_rang_buoc.py` | rỗng, chờ code | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-23 20:22) | 
+| `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-27 14:48) | 
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-27 15:12) | 
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
@@ -61,23 +94,24 @@ Kết quả chấm thật của từng file: xem mục [Chấm tự động (CI)
 ### Quy ước chung
 - Không dùng `if` / `elif` / `else`, kể cả `if` một dòng, `if` trong comprehension và `match` (theo cây trên, `kiem_rang_buoc.py` dùng để kiểm tra).
 - Không dùng dict hay set: không viết `{'a': 1}`, `{1, 2}`, `{}`, dict comprehension hay set comprehension, và không gọi `dict()`, `set()`, `frozenset()`. Riêng `hash()` thì được dùng.
-- Chỉ dùng thư viện chuẩn Python, không gọi API.
+- Chỉ dùng thư viện chuẩn Python, không gọi API. Pytest là **ngoại lệ duy nhất**: chỉ dùng để chạy test, không file nào được import nó.
+- File trong khung import nhau theo tên gói: `from hoi_quy_chinh_xac.giai_he import giai`, không viết `from giai_he import giai`.
 - Cùng dữ liệu luôn cho cùng kết quả.
 
-CI tự kiểm hai quy tắc đầu và phần "chỉ dùng thư viện chuẩn" (qua các dòng `import`) cho mọi file `.py`. Việc không gọi API và cùng dữ liệu cho cùng kết quả thì CI không kiểm được.
+CI tự kiểm hai quy tắc đầu, phần "chỉ dùng thư viện chuẩn" và cách import theo tên gói (qua các dòng `import`) cho mọi file `.py`. Việc không gọi API và cùng dữ liệu cho cùng kết quả thì CI không kiểm được.
 
 Lưu ý về `lean/`: hiện mới có `ToiUu.lean` rỗng, **chưa** có `lakefile`, `lean-toolchain` hay Mathlib (project Lean cần được dựng riêng).
 
 ## Chấm tự động (CI)
 
-Mỗi lần push lên `main` hoặc mở/cập nhật pull request, GitHub Actions chạy `python3 cong_cu/cham.py` và hiện bảng kết quả ở trang Summary của lần chạy (tab **Actions**). Chạy trên máy cũng được: `python3 cong_cu/cham.py` (cần Python ≥ 3.10; Z3 không bắt buộc).
+Mỗi lần push lên `main` hoặc mở/cập nhật pull request, GitHub Actions cài thư viện bằng pip, dùng thử thư viện từ ngoài repo, chạy `python3 cong_cu/cham.py` rồi chạy mọi test bằng Pytest. Bảng kết quả hiện ở trang Summary của lần chạy (tab **Actions**). Chạy trên máy cũng được: `python3 cong_cu/cham.py` (cần Python ≥ 3.10; Z3 và Pytest không bắt buộc).
 
 | Kết quả | Nghĩa |
 |---|---|
 | chưa code | file còn rỗng, không tính lỗi |
 | đạt | đúng quy tắc chung và đúng đặc tả |
 | lỗi | sai quy tắc hoặc sai đặc tả; cột ghi chú cho biết chỗ sai |
-| bỏ qua | máy chưa cài Z3 nên chưa chấm phần Z3 (CI có cài sẵn) |
+| bỏ qua | máy chưa cài Z3 hoặc Pytest nên chưa chấm phần đó (CI có cài sẵn) |
 
 CI đỏ **không chặn merge**: đỏ thì sửa tới khi xanh.
 
@@ -89,6 +123,7 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 
 | File | Phải có |
 |---|---|
+| `__init__.py` | `from hoi_quy_chinh_xac import doc, giai, hoi_quy, kiem_chung` phải dùng được |
 | `giai_he.py` | `giai(A, b)`: giải A·w = b, trả list `Fraction` |
 | `hoi_quy.py` | `hoi_quy(rows)`: mỗi hàng là x₁ … xₖ, y (cột cuối là y); trả w = [hệ số chặn, w₁, …, wₖ] |
 | `nhap_du_lieu.py` | `doc(tep)`: đọc CSV có dòng tiêu đề, trả các hàng `Fraction` |
@@ -96,7 +131,8 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `chung_chi.py` | `kiem_chung(rows, w)`: `True` khi Xᵀ(Xw − y) = 0 đúng tuyệt đối, ngược lại `False`; `w` sai số phần tử thì ném `AssertionError` |
 | `sinh_smt2.py` | `sinh_smt2(rows, w)`: trả văn bản SMT-LIB hỏi "có v ≠ w nào mà SSE(v) ≤ SSE(w) không" |
 | `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
-| `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py`, `kiem_tra.py` | chạy được không cần tham số |
+| `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py` | chạy được không cần tham số |
+| `kiem_tra.py` | các hàm `test_…` dùng `assert`; Pytest phải tìm thấy ít nhất một hàm và mọi test đều đạt |
 | `kiem_rang_buoc.py` | `kiem_tra_tep(duong_dan)`: trả danh sách vi phạm, rỗng nếu file sạch |
 | `z3/toi_uu.smt2` | bài toán Z3 cho ví dụ 4 điểm |
 | `lean/ToiUu.lean` | chứng minh Lean cho ví dụ 4 điểm |
