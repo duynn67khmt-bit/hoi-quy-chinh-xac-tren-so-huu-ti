@@ -2,12 +2,10 @@
 
 Quy tắc: không dùng if/elif/else (kể cả `a if b else c`, `match` và `if`
 trong comprehension), không dùng dict/set/frozenset, chỉ import thư viện
-chuẩn và module nội bộ. Bộ kiểm không xác định được có gọi API hay không.
+chuẩn và gói nội bộ. Bộ kiểm không xác định được có gọi API hay không.
 Riêng hash() được phép dùng.
 """
 import ast
-import glob
-import os
 import sys
 
 # Các loại nút cú pháp bị cấm, kèm mô tả để in ra khi gặp.
@@ -24,14 +22,9 @@ NUT_CAM = (
 # Các hàm dựng sẵn bị cấm gọi. hash() không có ở đây nên vẫn được phép.
 HAM_CAM = ("dict", "set", "frozenset")
 
-# Theo cong_cu/cham.py, lấy tên module từ repo kể cả khi kiểm file ở nơi khác.
-# Khi tách riêng bộ kiểm, chỉ tìm trong thư mục của nó.
-THU_MUC = os.path.dirname(os.path.abspath(__file__))
-CHA = os.path.dirname(THU_MUC)
-GOC = [THU_MUC, CHA][os.path.isfile(os.path.join(CHA, "cong_cu", "cham.py"))]
-NOI_BO = ["rational_regression"] + [
-    os.path.basename(p)[:-3] for p in glob.glob(os.path.join(GOC, "**", "*.py"), recursive=True)
-]
+# Gói nội bộ được phép import, giống cong_cu/cham.py. Import tên trần như `from giai_he import giai`
+# bị tính là vi phạm: cài bằng pip rồi thì phải viết `from hoi_quy_chinh_xac.giai_he import giai`.
+NOI_BO = ("hoi_quy_chinh_xac", "rational_regression")
 
 
 def _cac_nut(cay, kieu):
@@ -64,10 +57,10 @@ def _ten_import(cay):
 
 
 def _import_sai(cay):
-    """Vi phạm do import module ngoài thư viện chuẩn và dự án."""
+    """Vi phạm do import module ngoài thư viện chuẩn và gói nội bộ."""
     ten = _ten_import(cay)
     ngoai = filter(lambda d_t: d_t[1] not in sys.stdlib_module_names and d_t[1] not in NOI_BO, ten)
-    return [(d, f"import ngoài thư viện chuẩn: {t}") for d, t in ngoai]
+    return [(d, f"import ngoài thư viện chuẩn và gói nội bộ: {t}") for d, t in ngoai]
 
 
 def kiem_tra_tep(duong_dan):

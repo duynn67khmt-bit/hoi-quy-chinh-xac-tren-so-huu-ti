@@ -6,7 +6,7 @@ Kết quả mỗi dòng:
   chưa code  file còn rỗng (0 byte), không tính lỗi
   đạt        đúng quy tắc chung và đúng đặc tả
   lỗi        sai quy tắc hoặc sai đặc tả (cột ghi chú cho biết chỗ sai)
-  bỏ qua     máy này chưa cài Z3 nên chưa chấm được phần Z3 (CI có cài sẵn)
+  bỏ qua     máy này chưa cài Z3 hoặc Pytest nên chưa chấm được phần đó (CI có cài sẵn)
 Thoát với mã 1 nếu có ít nhất một dòng "lỗi".
 
 Viết theo đúng quy ước của dự án: không if/elif/else, không dict/set, chỉ thư viện chuẩn.
@@ -16,27 +16,34 @@ import ast
 import contextlib
 import glob
 import importlib
+import importlib.metadata
 import io
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from fractions import Fraction as F
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KHUNG = os.path.join(GOC, "hoi_quy_chinh_xac")
-sys.path.insert(0, KHUNG)
+GOI = "hoi_quy_chinh_xac"
+KHUNG = os.path.join(GOC, GOI)
+# Các lệnh `python3 ...` mà máy chấm gọi đều tìm thấy gói, kể cả khi máy này chưa pip install.
+# Việc cài bằng pip có đúng không thì CI kiểm ở bước riêng (.github/workflows/cham.yml).
+os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [GOC, os.environ.get("PYTHONPATH")]))
+# Pytest cắt cụt dòng báo lỗi theo bề rộng màn hình; đặt rộng để cột ghi chú hiện đủ lý do.
+os.environ["COLUMNS"] = "300"
 
 T = unittest.TestCase()
 T.longMessage = False
 T.maxDiff = 300
 
-# Module nội bộ được phép import: mọi file .py trong repo và gói rational_regression.
-NOI_BO = ["rational_regression"] + [
-    os.path.basename(p)[:-3] for p in glob.glob(os.path.join(GOC, "**", "*.py"), recursive=True)
-]
+# Gói nội bộ được phép import.
+NOI_BO = [GOI, "rational_regression"]
+# File trong khung phải import theo tên gói, không import tên trần: cài bằng pip rồi thì tên trần không chạy.
+FILE_KHUNG = [os.path.basename(p)[:-3] for p in glob.glob(os.path.join(KHUNG, "*.py"))]
 
 # ------------------------------------------------------------------ quy tắc chung
 LOAI_CAM = [
@@ -60,11 +67,13 @@ def vi_pham(duong_dan):
     goi_cam = filter(lambda n: isinstance(n.func, ast.Name) and n.func.id in HAM_CAM, loai(ast.Call))
     ten_import = [a.name.split(".")[0] for n in loai(ast.Import) for a in n.names]
     ten_import += [n.module.split(".")[0] for n in filter(lambda n: n.level == 0, loai(ast.ImportFrom))]
-    ngoai = filter(lambda t: t not in sys.stdlib_module_names and t not in NOI_BO, ten_import)
+    tran = filter(lambda t: t in FILE_KHUNG, ten_import)
+    ngoai = filter(lambda t: t not in [*sys.stdlib_module_names, *NOI_BO, *FILE_KHUNG], ten_import)
     return (
         [f"dòng {n.lineno}: {mo_ta}" for kieu, mo_ta in LOAI_CAM for n in loai(kieu)]
         + [f"dòng {i.lineno}: if trong comprehension" for c in loai(ast.comprehension) for i in c.ifs]
         + [f"dòng {n.lineno}: gọi {n.func.id}()" for n in goi_cam]
+        + [f"import {t}: phải viết from {GOI}.{t} import ..." for t in tran]
         + [f"import ngoài thư viện chuẩn: {t}" for t in ngoai]
     )
 
@@ -75,8 +84,8 @@ def kiem_quy_tac(duong_dan):
 
 
 # ------------------------------------------------------------------ công cụ chung
-class ThieuZ3(Exception):
-    """Máy này chưa cài Z3."""
+class ThieuCongCu(Exception):
+    """Máy này chưa cài Z3 hoặc Pytest."""
 
 
 def z3(van_ban):
@@ -86,7 +95,7 @@ def z3(van_ban):
         try:
             kq = subprocess.run(["z3", tep], capture_output=True, text=True, timeout=300)
         except FileNotFoundError as e:
-            raise ThieuZ3() from e
+            raise ThieuCongCu("máy này chưa cài Z3; CI có Z3 nên vẫn chấm") from e
     return kq.stdout.split()
 
 
@@ -103,9 +112,17 @@ def doc_tep(ten):
 
 
 def nap(ten):
-    """Nạp module `ten` trong hoi_quy_chinh_xac/ (bỏ bản đã nạp trước đó)."""
-    sys.modules.pop(ten, None)
-    return importlib.import_module(ten)
+    """Nạp hoi_quy_chinh_xac/<ten>.py, bỏ mọi bản đã nạp trước đó.
+
+    Dùng một gói rỗng thay cho __init__.py, để một file hỏng chỉ làm đỏ chính nó
+    và các file cần tới nó, không kéo đỏ cả gói.
+    """
+    for cu in list(filter(lambda m: m.split(".")[0] == GOI, sys.modules)):
+        sys.modules.pop(cu)
+    goi_rong = types.ModuleType(GOI)
+    goi_rong.__path__ = [KHUNG]
+    sys.modules[GOI] = goi_rong
+    return importlib.import_module(f"{GOI}.{ten}")
 
 
 def chay(ten):
@@ -129,6 +146,18 @@ def kiem_lean(van_ban):
 # ------------------------------------------------------------------ đặc tả từng file
 BON_DIEM = [[F(0), F(1)], [F(1), F(2)], [F(2), F(2)], [F(3), F(4)]]
 NGHIEM = [F(9, 10), F(9, 10)]
+
+
+def cham_init():
+    lenh = (
+        f"from {GOI} import doc, du_hang_cot, giai, hoi_quy, kiem_chung\n"
+        "diem = [['0', '1'], ['1', '2'], ['2', '2'], ['3', '4']]\n"
+        "print(*hoi_quy(diem), kiem_chung(diem, hoi_quy(diem)), du_hang_cot(diem))\n"
+    )
+    kq = subprocess.run([sys.executable, "-c", lenh], cwd=GOC, capture_output=True, text=True, timeout=300)
+    T.assertEqual(kq.stdout.split(), ["9/10", "9/10", "True", "True"],
+                  f"from {GOI} import doc, du_hang_cot, giai, hoi_quy, kiem_chung phải dùng được: "
+                  + (kq.stderr.strip().splitlines() or [kq.stdout.strip()])[-1])
 
 
 def cham_giai_he():
@@ -189,7 +218,21 @@ def cham_kiem_rang_buoc():
     T.assertEqual(bat_duoc, [co for _, _, co in mau], "phải bắt được if và dict, và trả rỗng với file sạch")
 
 
+def cham_kiem_tra():
+    """Chạy kiem_tra.py bằng Pytest: phải có ít nhất một hàm test_ và mọi test đều đạt."""
+    try:
+        importlib.metadata.version("pytest")
+    except importlib.metadata.PackageNotFoundError as e:
+        raise ThieuCongCu("máy này chưa cài Pytest; CI có Pytest nên vẫn chấm") from e
+    kq = subprocess.run([sys.executable, "-m", "pytest", "-q", os.path.join(KHUNG, "kiem_tra.py")],
+                        cwd=GOC, capture_output=True, text=True, timeout=300)
+    hong = filter(lambda d: d.startswith(("FAILED", "ERROR")), kq.stdout.splitlines())
+    T.assertNotEqual(kq.returncode, 5, "Pytest không tìm thấy hàm test_ nào")
+    T.assertEqual(kq.returncode, 0, "; ".join(hong) or f"Pytest thoát với mã {kq.returncode}")
+
+
 DAC_TA = [
+    ("__init__.py", cham_init),
     ("giai_he.py", cham_giai_he),
     ("hoi_quy.py", cham_hoi_quy),
     ("nhap_du_lieu.py", cham_nhap_du_lieu),
@@ -200,7 +243,7 @@ DAC_TA = [
     ("doi_chieu_float.py", lambda: chay("doi_chieu_float.py")),
     ("doi_chieu_chuan_hoa.py", lambda: chay("doi_chieu_chuan_hoa.py")),
     ("kiem_rang_buoc.py", cham_kiem_rang_buoc),
-    ("kiem_tra.py", lambda: chay("kiem_tra.py")),
+    ("kiem_tra.py", cham_kiem_tra),
     ("z3/toi_uu.smt2", lambda: T.assertEqual(z3(doc_tep("z3/toi_uu.smt2"))[:1], ["unsat"], "Z3 phải trả unsat")),
     ("lean/ToiUu.lean", lambda: kiem_lean(doc_tep("lean/ToiUu.lean"))),
 ]
@@ -251,8 +294,8 @@ def thu(kiem):
         with contextlib.redirect_stdout(io.StringIO()):
             kiem()
         return ("đạt", "")
-    except ThieuZ3:
-        return ("bỏ qua", "máy này chưa cài Z3; CI có Z3 nên vẫn chấm")
+    except ThieuCongCu as e:
+        return ("bỏ qua", str(e))
     except (Exception, SystemExit) as e:
         return ("lỗi", tom_tat(e))
 

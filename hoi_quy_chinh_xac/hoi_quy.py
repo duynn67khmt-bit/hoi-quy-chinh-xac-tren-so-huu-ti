@@ -1,6 +1,6 @@
 
 from fractions import Fraction
-from giai_he import giai
+from hoi_quy_chinh_xac.giai_he import giai
 
 
 def _loi_du_lieu(thong_bao):

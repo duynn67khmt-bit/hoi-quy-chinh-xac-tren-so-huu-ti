@@ -1,6 +1,6 @@
 from fractions import Fraction
-from giai_he import chon_chot, chia_hang, tru_hang
-from hoi_quy import ma_tran_X, vector_y, chuyen_vi, tich_vo_huong
+from hoi_quy_chinh_xac.giai_he import chon_chot, chia_hang, tru_hang
+from hoi_quy_chinh_xac.hoi_quy import ma_tran_X, vector_y, chuyen_vi, tich_vo_huong
 
 
 def du_hang_cot(rows):

@@ -1,137 +1,223 @@
-"""Test riêng của nhóm. Chạy: python3 kiem_tra.py (trong thư mục hoi_quy_chinh_xac)."""
-from fractions import Fraction as F
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from unittest import TestCase
+"""Test riêng của nhóm, chạy bằng Pytest.
 
-from giai_he import giai
-from hoi_quy import hoi_quy
-from chung_chi import du_hang_cot, kiem_chung
-from kiem_rang_buoc import kiem_tra_tep
-from nhap_du_lieu import doc
+Cài một lần (ở thư mục gốc repo):  python3 -m pip install -e ".[test]"
+Chạy test:                         python3 -m pytest
+
+Pytest tự tìm mọi hàm tên test_... trong file này và chạy từng hàm.
+Test nào sai thì chỉ test đó báo đỏ, các test còn lại vẫn chạy tiếp.
+"""
+import subprocess
+import sys
+from fractions import Fraction as F
+
+from hoi_quy_chinh_xac.giai_he import giai
+from hoi_quy_chinh_xac.hoi_quy import hoi_quy
+from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
+from hoi_quy_chinh_xac.nhap_du_lieu import doc
+from hoi_quy_chinh_xac.kiem_rang_buoc import kiem_tra_tep
+
+# 4 điểm (0,1), (1,2), (2,2), (3,4): nghiệm đúng là [9/10, 9/10]
+BON_DIEM = [
+    [F(0), F(1)],
+    [F(1), F(2)],
+    [F(2), F(2)],
+    [F(3), F(4)]
+]
 
 
 def nhan(A, w):
     """Tính A·w, để thay nghiệm ngược lại vào hệ."""
     return [sum(a * x for a, x in zip(hang, w)) for hang in A]
 
+
+def bat_loi(ham, *tham_so):
+    """Gọi ham(*tham_so), trả về lỗi mà nó ném ra, hoặc None nếu chạy êm."""
+    try:
+        ham(*tham_so)
+    except Exception as loi:
+        return loi
+    return None
+
+
 # ---------- giai_he.py ----------
 
 # 1) Hệ 2x2, biết trước đáp án
-assert giai([[F(4), F(6)], [F(6), F(14)]], [F(9), F(18)]) == [F(9, 10), F(9, 10)], "giai: hệ 2x2 sai"
+def test_giai_he_2x2():
+    assert giai([[F(4), F(6)], [F(6), F(14)]], [F(9), F(18)]) == [F(9, 10), F(9, 10)], "giai: hệ 2x2 sai"
+
 
 # 2) Hệ cần đổi hàng
-assert giai(
-    [[F(0), F(1)], [F(1), F(0)]],
-    [F(2), F(3)]
-) == [F(3), F(2)], "giai: đổi hàng sai"
+def test_giai_can_doi_hang():
+    assert giai(
+        [[F(0), F(1)], [F(1), F(0)]],
+        [F(2), F(3)]
+    ) == [F(3), F(2)], "giai: đổi hàng sai"
+
 
 # 3) Hệ 3x3: thay nghiệm ngược lại
-A = [
-    [F(2), F(1), F(-1)],
-    [F(-3), F(-1), F(2)],
-    [F(-2), F(1), F(2)]
-]
-b = [F(8), F(-11), F(-3)]
+def test_giai_he_3x3():
+    A = [
+        [F(2), F(1), F(-1)],
+        [F(-3), F(-1), F(2)],
+        [F(-2), F(1), F(2)]
+    ]
+    b = [F(8), F(-11), F(-3)]
+    assert nhan(A, giai(A, b)) == b, "giai: hệ 3x3 sai"
 
-assert nhan(A, giai(A, b)) == b, "giai: hệ 3x3 sai"
 
 # 4) Ma trận suy biến phải ném ZeroDivisionError
-try:
-    giai([[F(1), F(2)], [F(2), F(4)]], [F(3), F(6)])
-    raise AssertionError("giai: ma trận suy biến phải ném ZeroDivisionError")
-except ZeroDivisionError:
-    pass
+def test_giai_ma_tran_suy_bien():
+    loi = bat_loi(giai, [[F(1), F(2)], [F(2), F(4)]], [F(3), F(6)])
+    assert isinstance(loi, ZeroDivisionError), "giai: ma trận suy biến phải ném ZeroDivisionError"
+
 
 # ---------- hoi_quy.py ----------
 
 # 5) 4 điểm (0,1), (1,2), (2,2), (3,4)
-assert hoi_quy([
-    [F(0), F(1)],
-    [F(1), F(2)],
-    [F(2), F(2)],
-    [F(3), F(4)]
-]) == [F(9, 10), F(9, 10)], "hoi_quy: 4 điểm sai"
+def test_hoi_quy_4_diem():
+    assert hoi_quy(BON_DIEM) == [F(9, 10), F(9, 10)], "hoi_quy: 4 điểm sai"
+
 
 # 6) y = 1 + 2*x1 - 3*x2
-assert hoi_quy([
-    [F(0), F(0), F(1)],
-    [F(1), F(0), F(3)],
-    [F(0), F(1), F(-2)],
-    [F(2), F(3), F(-4)],
-    [F(5), F(1), F(8)]
-]) == [F(1), F(2), F(-3)], "hoi_quy: hồi quy nhiều biến sai"
+def test_hoi_quy_nhieu_bien():
+    assert hoi_quy([
+        [F(0), F(0), F(1)],
+        [F(1), F(0), F(3)],
+        [F(0), F(1), F(-2)],
+        [F(2), F(3), F(-4)],
+        [F(5), F(1), F(8)]
+    ]) == [F(1), F(2), F(-3)], "hoi_quy: hồi quy nhiều biến sai"
+
 
 # 7) Dữ liệu dạng chuỗi vẫn chính xác
-assert hoi_quy([
-    ["0", "0.1"],
-    ["1", "0.3"],
-    ["2", "0.5"]
-]) == [F(1, 10), F(1, 5)], "hoi_quy: đọc chuỗi sai"
+def test_hoi_quy_du_lieu_chuoi():
+    assert hoi_quy([
+        ["0", "0.1"],
+        ["1", "0.3"],
+        ["2", "0.5"]
+    ]) == [F(1, 10), F(1, 5)], "hoi_quy: đọc chuỗi sai"
+
 
 # ---------- chung_chi.py ----------
 
-# 8) Nghiệm đúng của 4 điểm (0,1), (1,2), (2,2), (3,4) phải trả True
-bon_diem = [
-    [F(0), F(1)],
-    [F(1), F(2)],
-    [F(2), F(2)],
-    [F(3), F(4)]
-]
+# 8) Nghiệm đúng của 4 điểm phải trả True
+def test_kiem_chung_nghiem_dung():
+    assert kiem_chung(BON_DIEM, [F(9, 10), F(9, 10)]) is True, "kiem_chung: nghiệm đúng phải trả True"
 
-assert kiem_chung(bon_diem, [F(9, 10), F(9, 10)]) is True, "kiem_chung: nghiệm đúng phải trả True"
 
 # 9) Cùng dữ liệu, nghiệm lệch 1/1000 phải trả False
-assert kiem_chung(bon_diem, [F(9, 10) + F(1, 1000), F(9, 10)]) is False, "kiem_chung: nghiệm lệch 1/1000 phải trả False"
+def test_kiem_chung_nghiem_lech():
+    assert kiem_chung(BON_DIEM, [F(9, 10) + F(1, 1000), F(9, 10)]) is False, \
+        "kiem_chung: nghiệm lệch 1/1000 phải trả False"
+
 
 # 10) Nghiệm float gần đúng phải trả False, sai số làm tròn không được che phần dư.
 #     Giữ y là F(-4, 3): viết -4/3 sẽ ra float bằng đúng w[0], test không còn tác dụng.
-assert kiem_chung(
-    [[F(4), F(-4, 3)], [F(-1), F(-4, 3)]],
-    [-1.3333333333333333, 0.0]
-) is False, "kiem_chung: nghiệm float gần đúng phải trả False"
+def test_kiem_chung_nghiem_float():
+    assert kiem_chung(
+        [[F(4), F(-4, 3)], [F(-1), F(-4, 3)]],
+        [-1.3333333333333333, 0.0]
+    ) is False, "kiem_chung: nghiệm float gần đúng phải trả False"
+
 
 # 11) w thừa phần tử phải báo lỗi, không được âm thầm bỏ phần thừa
-try:
-    ket_qua = kiem_chung(bon_diem, [F(9, 10), F(9, 10), F(5)])
-except AssertionError:
-    ket_qua = "báo lỗi"
-assert ket_qua == "báo lỗi", "kiem_chung: w thừa phần tử phải báo lỗi"
+def test_kiem_chung_w_thua_phan_tu():
+    loi = bat_loi(kiem_chung, BON_DIEM, [F(9, 10), F(9, 10), F(5)])
+    assert isinstance(loi, AssertionError), "kiem_chung: w thừa phần tử phải báo lỗi"
 
-kiem = TestCase()
 
-# 12) Hai nghiệm khác nhau cùng tối ưu khi x trùng với cột hệ số chặn.
-trung_cot = [[1, 2], [1, 4]]
-kiem.assertTrue(kiem_chung(trung_cot, [3, 0]))
-kiem.assertTrue(kiem_chung(trung_cot, [2, 1]))
-kiem.assertFalse(du_hang_cot(trung_cot))
-kiem.assertFalse(du_hang_cot([[1, 2, 3], [2, 4, 7], [3, 6, 8]]))
-kiem.assertFalse(du_hang_cot([[0, 1, 3], [1, 0, 4]]))  # Hai hàng, ba cột kể cả cột 1
-kiem.assertTrue(du_hang_cot(bon_diem))
-kiem.assertTrue(du_hang_cot([[0, 0, 1], [1, 1, 2], [2, 2 + F(1, 10**30), 3]]))
+# 12) Hai nghiệm khác nhau cùng tối ưu khi x trùng với cột hệ số chặn
+def test_hai_nghiem_cung_toi_uu():
+    trung_cot = [[1, 2], [1, 4]]
+    assert kiem_chung(trung_cot, [3, 0]) is True, "kiem_chung: [3, 0] cũng là nghiệm tối ưu"
+    assert kiem_chung(trung_cot, [2, 1]) is True, "kiem_chung: [2, 1] cũng là nghiệm tối ưu"
+    assert du_hang_cot(trung_cot) is False, "du_hang_cot: nghiệm không duy nhất phải trả False"
 
-# 13) Dữ liệu truyền trực tiếp cũng phải có số cột đồng nhất.
-for lech_cot in ([[0, 1], [1, 999, 3], [2, 5]], [[0, 1], [3], [2, 5]]):
-    kiem.assertRaises(ValueError, hoi_quy, lech_cot)
-    kiem.assertRaises(ValueError, kiem_chung, lech_cot, [1, 2])
-    kiem.assertRaises(ValueError, du_hang_cot, lech_cot)
 
-with TemporaryDirectory() as thu_muc:
-    # 14) Đối chiếu cả hàng đầu với tiêu đề và tính cả dòng trống khi báo lỗi.
-    csv = Path(thu_muc) / "thu.csv"
-    csv.write_text("x,y\n0.1,1/3\n\n2,-3\n", encoding="utf-8")
-    kiem.assertEqual(doc(csv), [[F(1, 10), F(1, 3)], [F(2), F(-3)]])
-    csv.write_text("x,y\n0,1\n\n1,999,3\n2,5\n", encoding="utf-8")
-    kiem.assertRaisesRegex(ValueError, "dòng 4", doc, csv)
-    csv.write_text("x,y\n1\n", encoding="utf-8")
-    kiem.assertRaisesRegex(ValueError, "dòng 2", doc, csv)
+# 13) Thiếu hạng: một cột là bội của cột khác, hoặc ít hàng hơn số cột (kể cả cột 1)
+def test_du_hang_cot_thieu_hang():
+    assert du_hang_cot([[1, 2, 3], [2, 4, 7], [3, 6, 8]]) is False, "du_hang_cot: x2 = 2·x1 phải trả False"
+    assert du_hang_cot([[0, 1, 3], [1, 0, 4]]) is False, "du_hang_cot: hai hàng, ba cột phải trả False"
 
-    # 15) Quy tắc import và cú pháp áp dụng như máy chấm.
-    tep = Path(thu_muc) / "thu.py"
-    tep.write_text("import json\nfrom rational_regression import fit_linear\n", encoding="utf-8")
-    kiem.assertEqual(kiem_tra_tep(tep), [])
-    for ma in ("import numpy", "if x: print(x)"):
-        tep.write_text(ma, encoding="utf-8")
-        kiem.assertTrue(kiem_tra_tep(tep), ma)
 
-print("kiem_tra: tất cả đều đạt")
+# 14) Đủ hạng, kể cả khi hai cột chỉ lệch nhau 1/10^30
+def test_du_hang_cot_du_hang():
+    assert du_hang_cot(BON_DIEM) is True, "du_hang_cot: 4 điểm phải trả True"
+    assert du_hang_cot([[0, 0, 1], [1, 1, 2], [2, 2 + F(1, 10**30), 3]]) is True, \
+        "du_hang_cot: hai cột lệch 1/10^30 vẫn là đủ hạng"
+
+
+# 15) Dữ liệu truyền trực tiếp cũng phải có số cột đồng nhất
+def test_hang_lech_so_cot():
+    for lech_cot in ([[0, 1], [1, 999, 3], [2, 5]], [[0, 1], [3], [2, 5]]):
+        assert isinstance(bat_loi(hoi_quy, lech_cot), ValueError), "hoi_quy: hàng lệch số cột phải báo lỗi"
+        assert isinstance(bat_loi(kiem_chung, lech_cot, [1, 2]), ValueError), \
+            "kiem_chung: hàng lệch số cột phải báo lỗi"
+        assert isinstance(bat_loi(du_hang_cot, lech_cot), ValueError), "du_hang_cot: hàng lệch số cột phải báo lỗi"
+
+
+# ---------- nhap_du_lieu.py ----------
+# tmp_path là thư mục tạm Pytest tự tạo riêng cho từng test, chỉ cần ghi tên nó làm tham số.
+
+# 16) Đọc file mẫu: bỏ tiêu đề, ra đúng các số Fraction
+def test_doc_file_mau(tmp_path):
+    tep = tmp_path / "a.csv"
+    tep.write_text("x,y\n0.1,1/3\n2,-3\n", encoding="utf-8")
+    assert doc(tep) == [[F(1, 10), F(1, 3)], [F(2), F(-3)]], "doc: đọc file mẫu sai"
+
+
+# 17) Dòng trống và dòng chỉ có dấu phẩy phải bị bỏ qua
+def test_doc_bo_dong_trong(tmp_path):
+    tep = tmp_path / "a.csv"
+    tep.write_text("x,y\n0.1,1/3\n\n,\n2,-3\n", encoding="utf-8")
+    assert doc(tep) == [[F(1, 10), F(1, 3)], [F(2), F(-3)]], "doc: không bỏ dòng trống"
+
+
+# 18) Hàng thừa cột phải báo lỗi kèm đúng số dòng, tính cả dòng trống
+def test_doc_hang_thua_cot(tmp_path):
+    tep = tmp_path / "a.csv"
+    tep.write_text("x,y\n0,1\n\n1,999,3\n2,5\n", encoding="utf-8")
+    loi = bat_loi(doc, tep)
+    assert isinstance(loi, ValueError) and "dòng 4" in str(loi), "doc: hàng thừa cột phải báo lỗi ở dòng 4"
+
+
+# 19) Hàng đầu thiếu cột so với tiêu đề cũng phải báo lỗi
+def test_doc_hang_thieu_cot(tmp_path):
+    tep = tmp_path / "a.csv"
+    tep.write_text("x,y\n1\n", encoding="utf-8")
+    loi = bat_loi(doc, tep)
+    assert isinstance(loi, ValueError) and "dòng 2" in str(loi), "doc: hàng thiếu cột phải báo lỗi ở dòng 2"
+
+
+# ---------- kiem_rang_buoc.py ----------
+
+# 20) File có if phải bị bắt, đúng số dòng, kể cả if viết trên một dòng
+def test_kiem_tra_tep_bat_if(tmp_path):
+    tep = tmp_path / "co_if.py"
+    tep.write_text("x = 1\nif x:\n    x = 2\n", encoding="utf-8")
+    assert kiem_tra_tep(tep) == ["dòng 2: if/elif/else"], "kiem_tra_tep: không bắt được if"
+    tep.write_text("if x: print(x)", encoding="utf-8")
+    assert kiem_tra_tep(tep) == ["dòng 1: if/elif/else"], "kiem_tra_tep: không bắt được if một dòng"
+
+
+# 21) Import thư viện ngoài, hoặc import file của nhóm bằng tên trần, đều là vi phạm
+def test_kiem_tra_tep_bat_import_sai(tmp_path):
+    tep = tmp_path / "import_sai.py"
+    for lenh in ("import numpy", "from giai_he import giai"):
+        tep.write_text(lenh, encoding="utf-8")
+        assert len(kiem_tra_tep(tep)) == 1, f"kiem_tra_tep: không bắt được `{lenh}`"
+
+
+# 22) File sạch phải trả list rỗng: thư viện chuẩn (kể cả json) và gói nội bộ đều được import
+def test_kiem_tra_tep_file_sach(tmp_path):
+    tep = tmp_path / "sach.py"
+    tep.write_text(
+        "import json\n"
+        "from rational_regression import fit_linear\n"
+        "from hoi_quy_chinh_xac.giai_he import giai\n"
+        "print(sum([1, 2]))\n", encoding="utf-8")
+    assert kiem_tra_tep(tep) == [], "kiem_tra_tep: file sạch mà vẫn báo vi phạm"
+
+
+# Gõ `python3 kiem_tra.py` vẫn được: dòng này gọi Pytest chạy chính file này.
+__name__ == "__main__" and sys.exit(subprocess.call([sys.executable, "-m", "pytest", __file__]))
