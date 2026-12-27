@@ -1,13 +1,22 @@
-"""Chạy cả quy trình hồi quy chính xác: python3 main.py (không cần tham số).
+"""Chạy cả quy trình hồi quy chính xác bằng một lệnh.
 
-1. Đọc mọi file .csv trong du_lieu/ thành số Fraction (nhap_du_lieu).
-   Chưa có file nào thì dùng ví dụ 4 điểm có sẵn.
-2. Kiểm tra hạng cột của X để xác định nghiệm tối ưu có duy nhất hay không.
-3. Khi nghiệm duy nhất, giải hồi quy và kiểm chứng Xᵀ(Xw − y) = 0.
-4. Kiểm tra quy tắc của nhóm trên các file .py của dự án (kiem_rang_buoc).
+    python3 main.py               mọi file .csv trong du_lieu/ (chưa có thì dùng ví dụ 4 điểm)
+    python3 main.py a.csv b.csv   các file CSV chỉ định, để thử dữ liệu của mình
+
+Mỗi bộ dữ liệu đi qua 4 bước:
+1. Đọc CSV thành số Fraction (nhap_du_lieu).
+2. Kiểm tra hạng cột của X để biết nghiệm tối ưu có duy nhất hay không (chung_chi).
+3. Giải hồi quy khi nghiệm là duy nhất (hoi_quy, bên trong gọi giai_he).
+4. Kiểm chứng nghiệm là tối ưu: Xᵀ(Xw − y) = 0 (chung_chi).
+Sau đó kiểm quy tắc của nhóm (kiem_rang_buoc) và chạy mọi test (kiem_tra, bằng Pytest).
+Thoát với mã 0 khi mọi phần đều đạt, mã 1 khi có phần chưa đạt.
 """
 import glob
+import importlib.util
 import os
+import subprocess
+import sys
+import tempfile
 from fractions import Fraction
 
 from hoi_quy_chinh_xac.nhap_du_lieu import doc
@@ -19,20 +28,21 @@ from hoi_quy_chinh_xac.kiem_rang_buoc import kiem_tra_tep
 THU_MUC = os.path.dirname(os.path.abspath(__file__))
 
 # Ví dụ 4 điểm (0,1), (1,2), (2,2), (3,4): nghiệm đúng là y = 9/10 + 9/10·x.
-VI_DU_4_DIEM = [
-    [Fraction(0), Fraction(1)],
-    [Fraction(1), Fraction(2)],
-    [Fraction(2), Fraction(2)],
-    [Fraction(3), Fraction(4)],
-]
+VI_DU_4_DIEM = "x,y\n0,1\n1,2\n2,2\n3,4\n"
 
 
-def cac_bo_du_lieu():
-    """List các cặp (tên, các hàng): mỗi file CSV trong du_lieu/ là một bộ."""
-    tep_csv = sorted(glob.glob(os.path.join(THU_MUC, "du_lieu", "*.csv")))
-    tu_file = [(os.path.basename(tep), doc(tep)) for tep in tep_csv]
-    return tu_file or [("ví dụ 4 điểm (du_lieu/ chưa có file .csv)", VI_DU_4_DIEM)]
+# ---------- Bước 1: chọn dữ liệu ----------
 
+def ghi_vi_du(thu_muc):
+    """Ghi ví dụ 4 điểm ra file CSV, để bước đọc dữ liệu cũng được chạy thật."""
+    print("du_lieu/ chưa có file .csv, dùng ví dụ 4 điểm có sẵn.\n")
+    tep = os.path.join(thu_muc, "vi_du_4_diem.csv")
+    with open(tep, "w", encoding="utf-8") as f:
+        f.write(VI_DU_4_DIEM)
+    return [tep]
+
+
+# ---------- Bước 2 tới 4: giải và kiểm chứng ----------
 
 def tong_binh_phuong_sai_so(rows, w):
     """SSE = tổng (x·w − y)² trên mọi điểm, tính chính xác bằng Fraction."""
@@ -46,44 +56,94 @@ def mo_ta_mo_hinh(w):
     return "y = " + " + ".join(cac_so_hang)
 
 
-def chay_mot_bo(ten, rows):
-    """Báo riêng bộ thiếu hạng để vẫn xử lý được các bộ tiếp theo."""
-    print(f"Bộ dữ liệu: {ten}")
-    print(f"  Số điểm    : {len(rows)}")
-    du_hang = du_hang_cot(rows)
-    ket_luan = ["Thiếu hạng, nghiệm tối ưu không duy nhất", "Đủ hạng, nghiệm tối ưu duy nhất"]
-    print("  Hạng cột   :", ket_luan[du_hang])
-    du_hang and _giai_va_kiem_chung(ten, rows)
-
-
-def _giai_va_kiem_chung(ten, rows):
-    """Giải và chứng nhận tính tối ưu của nghiệm khi X đủ hạng cột."""
+def giai_va_kiem_chung(rows):
+    """Giải, in nghiệm và kết quả kiểm chứng. Trả True khi nghiệm qua được kiểm chứng."""
     w = hoi_quy(rows)
     dung = kiem_chung(rows, w)
     print(f"  Nghiệm w   : [{', '.join(str(x) for x in w)}]")
     print(f"  Mô hình    : {mo_ta_mo_hinh(w)}")
     print(f"  SSE        : {tong_binh_phuong_sai_so(rows, w)}")
     print(f"  Kiểm chứng : Xᵀ(Xw − y) = 0 {['SAI', 'ĐÚNG'][dung]}")
-    assert dung, f"{ten}: nghiệm không qua kiểm chứng, code đang có lỗi"
+    return dung
 
+
+def chay_mot_tep(tep):
+    """Chạy cả 4 bước cho một file CSV. Trả False khi file hỏng hoặc nghiệm không qua kiểm chứng.
+
+    File hỏng chỉ bị báo lỗi, không làm dừng chương trình, để các file sau vẫn được giải.
+    Bộ thiếu hạng không phải lỗi: chỉ báo là nghiệm không duy nhất rồi thôi, không giải.
+    """
+    print(f"Bộ dữ liệu: {os.path.basename(tep)}")
+    try:
+        rows = doc(tep)
+        du_hang = du_hang_cot(rows)
+    except (OSError, ValueError, ZeroDivisionError, AssertionError) as loi:
+        print(f"  Lỗi dữ liệu: {loi}")
+        return False
+    print(f"  Số điểm    : {len(rows)}")
+    print("  Hạng cột   :", ["Thiếu hạng, nghiệm tối ưu không duy nhất", "Đủ hạng, nghiệm tối ưu duy nhất"][du_hang])
+    return not du_hang or giai_va_kiem_chung(rows)
+
+
+# ---------- Kiểm tra dự án ----------
 
 def kiem_quy_tac_du_an():
-    """In kết quả kiểm quy tắc cho các file .py đã có code trong thư mục dự án."""
-    print("Kiểm tra quy tắc của nhóm:")
+    """In kết quả kiểm quy tắc cho các file .py đã có code. Trả True khi mọi file đều sạch."""
+    print("Quy tắc của nhóm (kiem_rang_buoc):")
     da_co_code = filter(lambda tep: os.path.getsize(tep) > 0, sorted(glob.glob(os.path.join(THU_MUC, "*.py"))))
-    for tep in da_co_code:
-        vi_pham = kiem_tra_tep(tep)
-        print(f"  {os.path.basename(tep):20}: {'; '.join(vi_pham) or 'sạch'}")
+    ket_qua = [(os.path.basename(tep), kiem_tra_tep(tep)) for tep in da_co_code]
+    for ten, vi_pham in ket_qua:
+        print(f"  {ten:20}: {'; '.join(vi_pham) or 'sạch'}")
+    return not any(vi_pham for _, vi_pham in ket_qua)
 
 
-def chay():
-    """Chạy toàn bộ quy trình."""
-    for ten, rows in cac_bo_du_lieu():
-        chay_mot_bo(ten, rows)
-        print()
-    kiem_quy_tac_du_an()
+def chay_test():
+    """Chạy mọi test trong kiem_tra.py bằng Pytest. Trả True khi tất cả đều đạt."""
+    kq = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", os.path.join(THU_MUC, "kiem_tra.py")],
+        capture_output=True, text=True, encoding="utf-8", errors="replace")
+    dong = kq.stdout.strip().splitlines() or [kq.stderr.strip()]
+    # Dòng cuối của Pytest có thời gian chạy ("... in 0.05s"): bỏ đi để lần nào cũng in giống nhau.
+    print("Test của nhóm (kiem_tra, bằng Pytest):", dong[-1].partition(" in ")[0])
+    for test_hong in filter(lambda d: d.startswith(("FAILED", "ERROR")), dong):
+        print(" ", test_hong)
+    return kq.returncode == 0
+
+
+def bo_qua_test():
+    """Dùng khi máy chưa cài Pytest, hoặc khi chính Pytest đang gọi main (tránh gọi nhau vô tận)."""
+    print("Test của nhóm (kiem_tra, bằng Pytest): bỏ qua, chưa cài Pytest hoặc đang chạy trong Pytest")
+    return True
+
+
+# ---------- Chạy tất cả ----------
+
+def chay(cac_tep=()):
+    """Chạy toàn bộ quy trình. Trả list tên các phần chưa đạt, rỗng nếu mọi phần đều đạt."""
+    with tempfile.TemporaryDirectory() as thu_muc_tam:
+        tep_csv = (list(cac_tep)
+                   or sorted(glob.glob(os.path.join(THU_MUC, "du_lieu", "*.csv")))
+                   or ghi_vi_du(thu_muc_tam))
+        ket_qua = []
+        for tep in tep_csv:
+            ket_qua.append((os.path.basename(tep), chay_mot_tep(tep)))
+            print()
+    ket_qua.append(("quy tắc của nhóm", kiem_quy_tac_du_an()))
+    print()
+    chay_duoc_test = importlib.util.find_spec("pytest") is not None and "PYTEST_CURRENT_TEST" not in os.environ
+    ket_qua.append(("test của nhóm", [bo_qua_test, chay_test][chay_duoc_test]()))
+    return [ten for ten, _ in filter(lambda k: not k[1], ket_qua)]
+
+
+def main():
+    """Chạy với các file CSV ghi sau tên lệnh, in kết luận và thoát với mã 0 hoặc 1."""
+    chua_dat = chay(sys.argv[1:])
+    co_loi = len(chua_dat) > 0
+    ket_luan = ["mọi phần đã chạy đều đạt", f"chưa đạt ở: {', '.join(chua_dat)}"][co_loi]
+    print(f"\nKẾT LUẬN: {ket_luan}", file=[sys.stdout, sys.stderr][co_loi])
+    sys.exit(int(co_loi))
 
 
 # Chỉ chạy khi gọi trực tiếp `python3 main.py`, không chạy khi file khác import main.
 # Viết bằng `and` thay cho `if __name__ == "__main__":` vì nhóm không dùng if.
-__name__ == "__main__" and chay()
+__name__ == "__main__" and main()

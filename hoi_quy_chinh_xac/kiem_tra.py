@@ -10,6 +10,7 @@ import subprocess
 import sys
 from fractions import Fraction as F
 
+from hoi_quy_chinh_xac import main
 from hoi_quy_chinh_xac.giai_he import giai
 from hoi_quy_chinh_xac.hoi_quy import hoi_quy
 from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
@@ -217,6 +218,48 @@ def test_kiem_tra_tep_file_sach(tmp_path):
         "from hoi_quy_chinh_xac.giai_he import giai\n"
         "print(sum([1, 2]))\n", encoding="utf-8")
     assert kiem_tra_tep(tep) == [], "kiem_tra_tep: file sạch mà vẫn báo vi phạm"
+
+
+# ---------- main.py ----------
+# capsys và monkeypatch cũng có sẵn trong Pytest: capsys đọc lại những gì chương trình đã in,
+# monkeypatch thay tạm một hàm trong lúc test.
+
+# 23) Một file CSV đi trọn quy trình: đọc, giải, kiểm chứng, in đúng kết quả
+def test_main_chay_tron_mot_file(tmp_path, capsys):
+    tep = tmp_path / "bon_diem.csv"
+    tep.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    assert main.chay_mot_tep(tep) is True, "main: ví dụ 4 điểm phải đạt"
+    da_in = capsys.readouterr().out
+    for dong in ("Số điểm    : 4", "y = 9/10 + (9/10)·x1", "SSE        : 7/10", "= 0 ĐÚNG"):
+        assert dong in da_in, f"main: thiếu dòng `{dong}`"
+
+
+# 24) File hỏng bị báo lỗi, nhưng file sau nó vẫn được giải
+def test_main_file_hong_khong_lam_dung(tmp_path, capsys):
+    hong, tot = tmp_path / "hong.csv", tmp_path / "tot.csv"
+    tot.write_text("x1,x2,y\n0,0,1\n1,0,3\n0,1,-2\n2,3,-4\n5,1,8\n", encoding="utf-8")
+    for noi_dung in ("x,y\n1,abc\n", "x,y\n1,2,3\n", "x,y\n1,1/0\n", "x,y\n", ""):
+        hong.write_text(noi_dung, encoding="utf-8")
+        chua_dat = main.chay([hong, tot])
+        assert "hong.csv" in chua_dat, f"main: không báo lỗi với file {noi_dung!r}"
+        assert "tot.csv" not in chua_dat and "[1, 2, -3]" in capsys.readouterr().out, "main: file sau phải được giải"
+
+
+# 25) Bộ thiếu hạng không phải lỗi, nhưng không được in nghiệm
+def test_main_thieu_hang(tmp_path, capsys):
+    tep = tmp_path / "trung_cot.csv"
+    tep.write_text("x,y\n1,2\n1,4\n", encoding="utf-8")
+    assert main.chay_mot_tep(tep) is True, "main: thiếu hạng không phải lỗi"
+    da_in = capsys.readouterr().out
+    assert "Thiếu hạng" in da_in and "Nghiệm w" not in da_in, "main: thiếu hạng thì không in nghiệm"
+
+
+# 26) Nghiệm không qua kiểm chứng thì main phải báo chưa đạt
+def test_main_bao_khi_kiem_chung_sai(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "kiem_chung", lambda rows, w: False)
+    tep = tmp_path / "bon_diem.csv"
+    tep.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    assert main.chay_mot_tep(tep) is False, "main: kiểm chứng sai mà vẫn báo đạt"
 
 
 # Gõ `python3 kiem_tra.py` vẫn được: dòng này gọi Pytest chạy chính file này.
