@@ -25,7 +25,8 @@ Trên Windows thì gõ `python` thay cho `python3`. Nhờ `-e`, pip trỏ thẳn
 
 ```bash
 python3 -m pytest                       # chạy mọi test
-python3 hoi_quy_chinh_xac/main.py       # chạy cả quy trình
+python3 hoi_quy_chinh_xac/main.py       # chạy cả quy trình với các file .csv trong du_lieu/
+python3 hoi_quy_chinh_xac/main.py a.csv # chạy với file CSV của mình
 ```
 
 Cài xong thì gọi được thư viện từ bất kỳ thư mục nào:
@@ -76,14 +77,14 @@ hoi_quy_chinh_xac/
 | `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-27 15:03) | 
-| `main.py` | ✅ hoàn thành (2026-12-27 15:23), sau này ghi thêm file `.smt2` và `.lean` | 
+| `main.py` | ✅ hoàn thành (2026-12-27 15:32), sau này ghi thêm file `.smt2` và `.lean` | 
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_chieu_float.py` | rỗng, chờ code | 
 | `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
 | `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-27 15:23) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-27 15:23) | 
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-27 15:32) | 
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
@@ -129,7 +130,7 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `giai_he.py` | `giai(A, b)`: giải A·w = b, trả list `Fraction` |
 | `hoi_quy.py` | `hoi_quy(rows)` nhận các hàng x₁ … xₖ, y và trả w = [hệ số chặn, w₁, …, wₖ]. Các hàng khác số cột gây lỗi `ValueError`. |
 | `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction` và báo `ValueError` kèm số dòng nếu số cột khác tiêu đề. |
-| `main.py` | Chạy `python3 main.py` không cần tham số để xem nghiệm và kết quả kiểm tra tính tối ưu, tính duy nhất. |
+| `main.py` | Chạy `python3 main.py` không cần tham số: giải và kiểm chứng từng bộ dữ liệu, báo nghiệm có duy nhất không, kiểm quy tắc của nhóm rồi chạy `kiem_tra.py`. Ghi thêm tên file CSV để thử dữ liệu khác. Thoát với mã 1 khi có phần chưa đạt. |
 | `chung_chi.py` | `kiem_chung(rows, w)` trả `True` khi và chỉ khi Xᵀ(Xw − y) = 0 chính xác. Nếu `w` sai số phần tử, hàm báo `AssertionError`. `du_hang_cot(rows)` kiểm tra các cột của X, kể cả cột 1 ứng với hệ số chặn, có độc lập tuyến tính hay không. Nghiệm tối ưu là duy nhất khi và chỉ khi X đủ hạng cột. |
 | `sinh_smt2.py` | `sinh_smt2(rows, w)`: trả văn bản SMT-LIB hỏi "có v ≠ w nào mà SSE(v) ≤ SSE(w) không" |
 | `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
