@@ -2,8 +2,8 @@
 
 1. Đọc mọi file .csv trong du_lieu/ thành số Fraction (nhap_du_lieu).
    Chưa có file nào thì dùng ví dụ 4 điểm có sẵn.
-2. Giải hồi quy chính xác cho từng bộ dữ liệu (hoi_quy, bên trong gọi giai_he).
-3. Kiểm chứng nghiệm là tối ưu: Xᵀ(Xw − y) = 0 (chung_chi).
+2. Kiểm tra hạng cột của X để xác định nghiệm tối ưu có duy nhất hay không.
+3. Khi nghiệm duy nhất, giải hồi quy và kiểm chứng Xᵀ(Xw − y) = 0.
 4. Kiểm tra quy tắc của nhóm trên các file .py của dự án (kiem_rang_buoc).
 """
 import glob
@@ -12,7 +12,7 @@ from fractions import Fraction
 
 from nhap_du_lieu import doc
 from hoi_quy import hoi_quy, ma_tran_X, vector_y, tich_vo_huong
-from chung_chi import kiem_chung
+from chung_chi import du_hang_cot, kiem_chung
 from kiem_rang_buoc import kiem_tra_tep
 
 # Thư mục chứa main.py, để tìm du_lieu/ đúng chỗ dù chạy lệnh từ thư mục nào.
@@ -37,7 +37,7 @@ def cac_bo_du_lieu():
 def tong_binh_phuong_sai_so(rows, w):
     """SSE = tổng (x·w − y)² trên mọi điểm, tính chính xác bằng Fraction."""
     du_doan = [tich_vo_huong(hang, w) for hang in ma_tran_X(rows)]
-    return sum(((d - y) ** 2 for d, y in zip(du_doan, vector_y(rows))), Fraction(0))
+    return sum(((d - y) ** 2 for d, y in zip(du_doan, vector_y(rows), strict=True)), Fraction(0))
 
 
 def mo_ta_mo_hinh(w):
@@ -47,11 +47,19 @@ def mo_ta_mo_hinh(w):
 
 
 def chay_mot_bo(ten, rows):
-    """Giải, kiểm chứng và in kết quả cho một bộ dữ liệu."""
-    w = hoi_quy(rows)
-    dung = kiem_chung(rows, w)
+    """Báo riêng bộ thiếu hạng để vẫn xử lý được các bộ tiếp theo."""
     print(f"Bộ dữ liệu: {ten}")
     print(f"  Số điểm    : {len(rows)}")
+    du_hang = du_hang_cot(rows)
+    ket_luan = ["Thiếu hạng, nghiệm tối ưu không duy nhất", "Đủ hạng, nghiệm tối ưu duy nhất"]
+    print("  Hạng cột   :", ket_luan[du_hang])
+    du_hang and _giai_va_kiem_chung(ten, rows)
+
+
+def _giai_va_kiem_chung(ten, rows):
+    """Giải và chứng nhận tính tối ưu của nghiệm khi X đủ hạng cột."""
+    w = hoi_quy(rows)
+    dung = kiem_chung(rows, w)
     print(f"  Nghiệm w   : [{', '.join(str(x) for x in w)}]")
     print(f"  Mô hình    : {mo_ta_mo_hinh(w)}")
     print(f"  SSE        : {tong_binh_phuong_sai_so(rows, w)}")

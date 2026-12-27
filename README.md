@@ -12,7 +12,7 @@ so the same input always produces the same output. It needs only the Python 3 st
 
 ## Cấu trúc dự án
 
-Thư mục `hoi_quy_chinh_xac/` là **khung đặt sẵn tên file**, cả nhóm sẽ tự code từng file. File đánh ✅ trong bảng dưới đã code xong và qua CI; các file còn lại **đang rỗng (0 byte)**.
+Thư mục `hoi_quy_chinh_xac/` chứa phần triển khai của nhóm. Trong bảng dưới, ✅ đánh dấu các file đã có mã. Các file còn lại **đang rỗng (0 byte)**.
 
 ```
 hoi_quy_chinh_xac/
@@ -41,14 +41,14 @@ hoi_quy_chinh_xac/
 |---|---|
 | `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-23 20:21) | 
-| `nhap_du_lieu.py` | rỗng, chờ code | 
-| `main.py` | rỗng, chờ code | 
+| `nhap_du_lieu.py` | ✅ đã có mã |
+| `main.py` | ✅ đã có mã |
 | `chung_chi.py` | ✅ hoàn thành (2026-12-23 20:22) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_chieu_float.py` | rỗng, chờ code | 
 | `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
-| `kiem_rang_buoc.py` | rỗng, chờ code | 
+| `kiem_rang_buoc.py` | ✅ đã có mã |
 | `kiem_tra.py` | ✅ hoàn thành (2026-12-23 20:22) | 
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
@@ -61,10 +61,10 @@ Kết quả chấm thật của từng file: xem mục [Chấm tự động (CI)
 ### Quy ước chung
 - Không dùng `if` / `elif` / `else`, kể cả `if` một dòng, `if` trong comprehension và `match` (theo cây trên, `kiem_rang_buoc.py` dùng để kiểm tra).
 - Không dùng dict hay set: không viết `{'a': 1}`, `{1, 2}`, `{}`, dict comprehension hay set comprehension, và không gọi `dict()`, `set()`, `frozenset()`. Riêng `hash()` thì được dùng.
-- Chỉ dùng thư viện chuẩn Python, không gọi API.
+- Chỉ dùng thư viện chuẩn Python và mô-đun nội bộ của dự án. Cả `kiem_rang_buoc.py` và CI đều cho phép `import json`. Vẫn cấm gọi API.
 - Cùng dữ liệu luôn cho cùng kết quả.
 
-CI tự kiểm hai quy tắc đầu và phần "chỉ dùng thư viện chuẩn" (qua các dòng `import`) cho mọi file `.py`. Việc không gọi API và cùng dữ liệu cho cùng kết quả thì CI không kiểm được.
+CI kiểm hai quy tắc đầu và các lệnh `import` trong các file Python đã có mã thuộc danh sách `DAC_TA` của `cong_cu/cham.py`, cùng các file `.py` nằm ngay trong `cong_cu/`, `tests/` và `rational_regression/`. CI không kiểm việc gọi API hay tính lặp lại của kết quả.
 
 Lưu ý về `lean/`: hiện mới có `ToiUu.lean` rỗng, **chưa** có `lakefile`, `lean-toolchain` hay Mathlib (project Lean cần được dựng riêng).
 
@@ -90,10 +90,10 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | File | Phải có |
 |---|---|
 | `giai_he.py` | `giai(A, b)`: giải A·w = b, trả list `Fraction` |
-| `hoi_quy.py` | `hoi_quy(rows)`: mỗi hàng là x₁ … xₖ, y (cột cuối là y); trả w = [hệ số chặn, w₁, …, wₖ] |
-| `nhap_du_lieu.py` | `doc(tep)`: đọc CSV có dòng tiêu đề, trả các hàng `Fraction` |
-| `main.py` | chạy được bằng `python3 main.py`, không cần tham số |
-| `chung_chi.py` | `kiem_chung(rows, w)`: `True` khi Xᵀ(Xw − y) = 0 đúng tuyệt đối, ngược lại `False`; `w` sai số phần tử thì ném `AssertionError` |
+| `hoi_quy.py` | `hoi_quy(rows)` nhận các hàng x₁ … xₖ, y và trả w = [hệ số chặn, w₁, …, wₖ]. Các hàng khác số cột gây lỗi `ValueError`. |
+| `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction` và báo `ValueError` kèm số dòng nếu số cột khác tiêu đề. |
+| `main.py` | Chạy `python3 main.py` không cần tham số để xem nghiệm và kết quả kiểm tra tính tối ưu, tính duy nhất. |
+| `chung_chi.py` | `kiem_chung(rows, w)` trả `True` khi và chỉ khi Xᵀ(Xw − y) = 0 chính xác. Nếu `w` sai số phần tử, hàm báo `AssertionError`. `du_hang_cot(rows)` kiểm tra các cột của X, kể cả cột 1 ứng với hệ số chặn, có độc lập tuyến tính hay không. Nghiệm tối ưu là duy nhất khi và chỉ khi X đủ hạng cột. |
 | `sinh_smt2.py` | `sinh_smt2(rows, w)`: trả văn bản SMT-LIB hỏi "có v ≠ w nào mà SSE(v) ≤ SSE(w) không" |
 | `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
 | `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py`, `kiem_tra.py` | chạy được không cần tham số |
