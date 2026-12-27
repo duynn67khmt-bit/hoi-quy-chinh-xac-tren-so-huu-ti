@@ -1,9 +1,15 @@
 """Test riêng của nhóm. Chạy: python3 kiem_tra.py (trong thư mục hoi_quy_chinh_xac)."""
 from fractions import Fraction as F
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
 
 from giai_he import giai
 from hoi_quy import hoi_quy
-from chung_chi import kiem_chung
+from chung_chi import du_hang_cot, kiem_chung
+from kiem_rang_buoc import kiem_tra_tep
+from nhap_du_lieu import doc
+
 
 def nhan(A, w):
     """Tính A·w, để thay nghiệm ngược lại vào hệ."""
@@ -91,5 +97,41 @@ try:
 except AssertionError:
     ket_qua = "báo lỗi"
 assert ket_qua == "báo lỗi", "kiem_chung: w thừa phần tử phải báo lỗi"
+
+kiem = TestCase()
+
+# 12) Hai nghiệm khác nhau cùng tối ưu khi x trùng với cột hệ số chặn.
+trung_cot = [[1, 2], [1, 4]]
+kiem.assertTrue(kiem_chung(trung_cot, [3, 0]))
+kiem.assertTrue(kiem_chung(trung_cot, [2, 1]))
+kiem.assertFalse(du_hang_cot(trung_cot))
+kiem.assertFalse(du_hang_cot([[1, 2, 3], [2, 4, 7], [3, 6, 8]]))
+kiem.assertFalse(du_hang_cot([[0, 1, 3], [1, 0, 4]]))  # Hai hàng, ba cột kể cả cột 1
+kiem.assertTrue(du_hang_cot(bon_diem))
+kiem.assertTrue(du_hang_cot([[0, 0, 1], [1, 1, 2], [2, 2 + F(1, 10**30), 3]]))
+
+# 13) Dữ liệu truyền trực tiếp cũng phải có số cột đồng nhất.
+for lech_cot in ([[0, 1], [1, 999, 3], [2, 5]], [[0, 1], [3], [2, 5]]):
+    kiem.assertRaises(ValueError, hoi_quy, lech_cot)
+    kiem.assertRaises(ValueError, kiem_chung, lech_cot, [1, 2])
+    kiem.assertRaises(ValueError, du_hang_cot, lech_cot)
+
+with TemporaryDirectory() as thu_muc:
+    # 14) Đối chiếu cả hàng đầu với tiêu đề và tính cả dòng trống khi báo lỗi.
+    csv = Path(thu_muc) / "thu.csv"
+    csv.write_text("x,y\n0.1,1/3\n\n2,-3\n", encoding="utf-8")
+    kiem.assertEqual(doc(csv), [[F(1, 10), F(1, 3)], [F(2), F(-3)]])
+    csv.write_text("x,y\n0,1\n\n1,999,3\n2,5\n", encoding="utf-8")
+    kiem.assertRaisesRegex(ValueError, "dòng 4", doc, csv)
+    csv.write_text("x,y\n1\n", encoding="utf-8")
+    kiem.assertRaisesRegex(ValueError, "dòng 2", doc, csv)
+
+    # 15) Quy tắc import và cú pháp áp dụng như máy chấm.
+    tep = Path(thu_muc) / "thu.py"
+    tep.write_text("import json\nfrom rational_regression import fit_linear\n", encoding="utf-8")
+    kiem.assertEqual(kiem_tra_tep(tep), [])
+    for ma in ("import numpy", "if x: print(x)"):
+        tep.write_text(ma, encoding="utf-8")
+        kiem.assertTrue(kiem_tra_tep(tep), ma)
 
 print("kiem_tra: tất cả đều đạt")

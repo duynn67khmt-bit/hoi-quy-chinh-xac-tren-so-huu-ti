@@ -1,8 +1,8 @@
 """Kiểm tra một file Python có giữ đúng quy tắc của nhóm không.
 
 Quy tắc: không dùng if/elif/else (kể cả `a if b else c`, `match` và `if`
-trong comprehension), không dùng dict/set/frozenset, chỉ dùng thư viện
-chuẩn, không dùng JSON và các module gọi mạng (không API).
+trong comprehension), không dùng dict/set/frozenset, chỉ import thư viện
+chuẩn và module nội bộ. Bộ kiểm không xác định được có gọi API hay không.
 Riêng hash() được phép dùng.
 """
 import ast
@@ -24,8 +24,14 @@ NUT_CAM = (
 # Các hàm dựng sẵn bị cấm gọi. hash() không có ở đây nên vẫn được phép.
 HAM_CAM = ("dict", "set", "frozenset")
 
-# Module có trong thư viện chuẩn nhưng trái quy tắc nhóm: JSON và gọi mạng.
-MODULE_CAM = ("json", "urllib", "http", "socket", "ssl", "ftplib", "smtplib")
+# Theo cong_cu/cham.py, lấy tên module từ repo kể cả khi kiểm file ở nơi khác.
+# Khi tách riêng bộ kiểm, chỉ tìm trong thư mục của nó.
+THU_MUC = os.path.dirname(os.path.abspath(__file__))
+CHA = os.path.dirname(THU_MUC)
+GOC = [THU_MUC, CHA][os.path.isfile(os.path.join(CHA, "cong_cu", "cham.py"))]
+NOI_BO = ["rational_regression"] + [
+    os.path.basename(p)[:-3] for p in glob.glob(os.path.join(GOC, "**", "*.py"), recursive=True)
+]
 
 
 def _cac_nut(cay, kieu):
@@ -57,20 +63,11 @@ def _ten_import(cay):
     return tu_import + tu_from
 
 
-def _module_du_an(duong_dan):
-    """Tên các module của dự án: mọi file .py nằm cùng thư mục, cộng tên gói."""
-    thu_muc = os.path.dirname(os.path.abspath(duong_dan))
-    return [os.path.basename(p)[:-3] for p in glob.glob(os.path.join(thu_muc, "*.py"))] + ["hoi_quy_chinh_xac"]
-
-
-def _import_sai(cay, du_an):
-    """Vi phạm do import thư viện ngoài, hoặc import JSON/module mạng."""
+def _import_sai(cay):
+    """Vi phạm do import module ngoài thư viện chuẩn và dự án."""
     ten = _ten_import(cay)
-    ngoai = filter(lambda d_t: d_t[1] not in sys.stdlib_module_names and d_t[1] not in du_an, ten)
-    cam = filter(lambda d_t: d_t[1] in MODULE_CAM, ten)
-    return [(d, f"import ngoài thư viện chuẩn: {t}") for d, t in ngoai] + [
-        (d, f"import module bị cấm: {t}") for d, t in cam
-    ]
+    ngoai = filter(lambda d_t: d_t[1] not in sys.stdlib_module_names and d_t[1] not in NOI_BO, ten)
+    return [(d, f"import ngoài thư viện chuẩn: {t}") for d, t in ngoai]
 
 
 def kiem_tra_tep(duong_dan):
@@ -84,6 +81,6 @@ def kiem_tra_tep(duong_dan):
         _nut_cam(cay)
         + _if_trong_comprehension(cay)
         + _goi_ham_cam(cay)
-        + _import_sai(cay, _module_du_an(duong_dan))
+        + _import_sai(cay)
     )
     return [f"dòng {dong}: {mo_ta}" for dong, mo_ta in sorted(vi_pham)]
