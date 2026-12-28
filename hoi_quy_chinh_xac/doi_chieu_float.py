@@ -22,19 +22,24 @@ def bao_loi(thong_bao):
 
 
 def vi_du_bac_ba():
-    """Ví dụ tổng hợp. Hồi quy theo năm, năm² và năm³, không dịch năm khi lập X."""
-    # Viết hệ số dưới dạng chuỗi để không làm tròn y trước khi giải.
-    a, b, c = map(Fraction, ("-0.5", "0.0075", "-0.0004397"))
-    rows = []
-    for t, nam in enumerate(range(2000, 2026)):
-        y = 50 + a * t + b * t**2 + c * t**3
-        rows.append([nam, nam**2, nam**3, y])
-    return rows
+    """Dữ liệu có nhiễu của kế hoạch M6, mỗi năm một hàng từ 2000 đến 2025."""
+    # Nguồn: g = random.Random(2027), lần lượt lấy
+    # "%.2f" % (50 + 0.8*(nam - 2000) + g.uniform(-2, 2)).
+    # Giữ cố định các chuỗi thập phân để đọc chính xác bằng Fraction.
+    y = """
+        48.43 50.66 49.65 51.69 52.82 55.62 53.53 54.32 56.78
+        56.31 58.75 57.11 60.24 59.61 60.22 63.01 64.54 65.03
+        64.10 64.11 66.94 66.15 66.98 67.28 69.02 68.66
+    """.split()
+    return [
+        [nam, nam**2, nam**3, Fraction(gia_tri)]
+        for nam, gia_tri in zip(range(2000, 2026), y, strict=True)
+    ]
 
 
 def _ghi_vi_du(tm):
     tep = ghi_vi_du(tm)
-    print("Thêm ví dụ tổng hợp bậc 3 theo năm và ví dụ 4 điểm dịch x thêm 10⁹.")
+    print("Thêm ví dụ bậc 3 theo năm có nhiễu và ví dụ 4 điểm dịch x thêm 10⁹.")
     x_lon = [[10**9 + x, y] for x, y in doc(tep[0])]
     for ten, tieu_de, rows in (
         ("bac_3_theo_nam.csv", ("nam", "nam^2", "nam^3", "y"), vi_du_bac_ba()),
@@ -90,9 +95,9 @@ def do_lech(rows, trai, phai):
     return list(map(abs, hieu)), lech_du_doan, lech_sse
 
 
-def _hien_thi(q):
+def _hien_thi(q, chu_so=7):
     """Chỉ làm tròn khi in. Decimal tránh in nhầm số rất nhỏ thành 0."""
-    return format(Decimal(q.numerator) / Decimal(q.denominator), ".7g")
+    return format(Decimal(q.numerator) / Decimal(q.denominator), f".{chu_so}g")
 
 
 def so_gon(x):
@@ -101,7 +106,7 @@ def so_gon(x):
         chuoi = str(x)
     except ValueError:  # Python giới hạn số chữ số khi in số nguyên rất lớn.
         chuoi = ""
-    return chuoi and len(chuoi) <= 24 and chuoi or "≈" + _hien_thi(Fraction(x))
+    return chuoi and len(chuoi) <= 24 and chuoi or "≈" + _hien_thi(Fraction(x), 15)
 
 
 def _in_so(ten, x):

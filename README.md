@@ -53,19 +53,27 @@ Có thể thêm một hoặc nhiều đường dẫn CSV sau tên mô-đun, ch�
 
 Cả hai lệnh lấy **nghiệm Fraction trên dữ liệu gốc** làm mốc. `doi_chieu_float` so nghiệm `float` thô với mốc này. `doi_chieu_chuan_hoa` giải thêm bài toán sau khi đổi thang, rồi đưa các hệ số về thang gốc để so với cùng một mốc.
 
-Mỗi nghiệm có tổng bình phương sai số (SSE) và kết quả `kiem_chung`. Giá trị `True` nghĩa là Xᵀ(Xw − y) bằng 0 chính xác. Khi đánh giá nghiệm `float`, chương trình dùng `Fraction` để giữ nguyên giá trị nhị phân của từng hệ số. Bảng in độ lệch tuyệt đối, độ lệch phần trăm theo trị tuyệt đối của hệ số mốc, độ lệch dự đoán lớn nhất và chênh lệch SSE. Phần trăm không xác định khi hệ số mốc bằng 0. Dấu ≈ đánh dấu số dài đã rút gọn khi in.
+Mỗi nghiệm có tổng bình phương sai số (SSE) và kết quả `kiem_chung`. Giá trị `True` nghĩa là Xᵀ(Xw − y) bằng 0 chính xác. Khi đánh giá nghiệm `float`, chương trình dùng `Fraction` để giữ nguyên giá trị nhị phân của từng hệ số. Bảng in độ lệch tuyệt đối, độ lệch phần trăm theo trị tuyệt đối của hệ số mốc, độ lệch dự đoán lớn nhất và chênh lệch SSE. Phần trăm không xác định khi hệ số mốc bằng 0. Khi in, chương trình rút gọn các số dài còn 15 chữ số có nghĩa và thêm dấu ≈. Các cột độ lệch giữ 7 chữ số có nghĩa.
 
 #### Ba ví dụ có sẵn
 
 1. **Bốn điểm** của `main.py` cho `w₀ = w₁ = 9/10` và SSE bằng `7/10`. Nghiệm `float` thô chỉ lệch tối đa `3.552714e-16` ở các hệ số nhưng vẫn có `kiem_chung = False`.
-2. **Đa thức bậc 3 theo năm** dùng dữ liệu tổng hợp từ năm 2000 đến 2025. Đặt `t = năm − 2000` để sinh `y = 50 − 0.5t + 0.0075t² − 0.0004397t³` bằng số hữu tỉ. Ba cột đầu vào của hồi quy là năm, năm² và năm³. Bảng dưới cho thấy chuẩn hóa làm giảm sai số của hệ số chặn từ 36,35% xuống khoảng 0,01176% trên bộ này.
+2. **Đa thức bậc 3 theo năm** dùng 26 giá trị `y` có nhiễu từ năm 2000 đến 2025. Dãy này được tạo một lần với `random.Random(2027)`, làm tròn đến hai chữ số thập phân rồi lưu cố định trong `vi_du_bac_ba()`. Ba cột đầu vào là năm, năm² và năm³. Do có nhiễu, SSE nhỏ nhất trên bộ này bằng `36894913039/1560780000` (≈ 23,63877).
 3. **Bốn điểm dịch thêm 10⁹** có `x` từ 10⁹ đến 10⁹ + 3. Hệ phương trình dùng `float` thô có chốt bằng 0. Chương trình vẫn in nghiệm chính xác `[-8999999991/10, 9/10]` và SSE bằng `7/10`. Bản chuẩn hóa tiếp tục giải được bằng `float`.
 
-| Nghiệm trên ví dụ bậc 3 | w₀ (làm tròn đến đơn vị) | Độ lệch w₀ so với mốc | SSE | `kiem_chung` |
+Trên ví dụ bậc 3, cả hai lần giải bằng `Fraction` đều cho cùng bộ hệ số trên thang gốc.
+
+```text
+w = [133784093447/37700, -828323102899/156078000, 8975281/3393000, -22861/52026000]
+```
+
+| Nghiệm trên ví dụ bậc 3 | w₀ | Độ lệch w₀ so với mốc | SSE | `kiem_chung` |
 |---|---:|---:|---:|---|
-| `Fraction` gốc và sau chuẩn hóa | 3548650 | 0% | 0 | `True` |
-| `float` thô | 2258631 | 36,35240% | ≈ 0,07037362 | `False` |
-| `float` sau chuẩn hóa | 3549067 | 0,01175760% | ≈ 7,361785 × 10⁻⁹ | `False` |
+| `Fraction` gốc và sau chuẩn hóa | `133784093447/37700` | 0% | `36894913039/1560780000` | `True` |
+| `float` thô | `2258630.592618644` | 36,35239% | ≈ 23,70914 | `False` |
+| `float` sau chuẩn hóa | `3549066.949726185` | 0,01175817% | ≈ 23,63877 | `False` |
+
+Sau chuẩn hóa, SSE của nghiệm `float` vẫn cao hơn mức tối thiểu khoảng `7.362496e-9`. Hai giá trị trông giống nhau khi làm tròn đến năm chữ số thập phân.
 
 #### Cách đổi thang
 
@@ -112,10 +120,10 @@ hoi_quy_chinh_xac/
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
-| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 16:07) |
+| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 16:23) |
 | `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 16:07) |
 | `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 16:07) |
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 16:23) |
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
