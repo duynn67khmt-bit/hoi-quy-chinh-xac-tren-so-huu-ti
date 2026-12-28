@@ -10,6 +10,7 @@ Lõi hồi quy bình phương tối thiểu tính **chính xác tuyệt đối**
 Hai chương trình M6 chạy thêm phép hồi quy bằng `float` để đo sai số làm tròn.
 Mã Python chỉ dùng thư viện chuẩn, không gọi API. Chạy test cần Pytest. Phần M8 gọi chương trình Z3 và phần M9 gọi chương trình Lean qua dòng lệnh.
 Dự án chạy được trên Windows, macOS, Linux và Docker.
+Mọi thuật toán được trình bày bằng mã giả Cambridge IGCSE trong [MA_GIA.md](MA_GIA.md).
 
 The core computes least-squares regression exactly with rational numbers. The M6 experiments
 also fit a floating-point model for comparison. The project uses only the Python 3 standard library
@@ -230,6 +231,7 @@ File gốc và CSV chỉ dùng tại máy chạy. [Bản quyền NIST](https://w
 Thư mục `hoi_quy_chinh_xac/` chứa phần triển khai của nhóm. Trong bảng dưới, ✅ đánh dấu các file đã có mã. Các file còn lại **đang rỗng (0 byte)**.
 
 ```
+MA_GIA.md               mã giả của mọi thuật toán, ghi rõ ứng với hàm nào
 pyproject.toml          cấu hình đóng gói (pip) và Pytest
 Dockerfile              ảnh có sẵn Python, Z3, tkinter và màn hình ảo
 compose.yaml            ba lệnh Docker: giao diện, báo cáo, test
