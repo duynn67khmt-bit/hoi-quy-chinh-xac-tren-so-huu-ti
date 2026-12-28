@@ -49,20 +49,29 @@ python3 -m hoi_quy_chinh_xac.doi_chieu_float
 python3 -m hoi_quy_chinh_xac.doi_chieu_chuan_hoa
 ```
 
-Hai lệnh đọc các file CSV trong `hoi_quy_chinh_xac/du_lieu/`. Khi chưa có file, cả hai dùng ví dụ 4 điểm của `main.py`. Có thể thêm một hoặc nhiều đường dẫn CSV sau tên mô-đun, chẳng hạn `examples/sample.csv`. Cột cuối là `y`. Chương trình bỏ qua bộ thiếu hạng vì hệ số hồi quy khi đó không duy nhất.
+Có thể thêm một hoặc nhiều đường dẫn CSV sau tên mô-đun, chẳng hạn `examples/sample.csv`. Cột cuối là `y`. Khi không truyền đường dẫn, chương trình đọc các file CSV trong `hoi_quy_chinh_xac/du_lieu/`. Nếu thư mục chưa có CSV, chương trình chạy ba ví dụ dưới đây.
 
-- `doi_chieu_float` giải cùng bài toán hai lần bằng `Fraction` và `float`, rồi in hai bộ hệ số cùng độ lệch tuyệt đối của từng hệ số.
-- `doi_chieu_chuan_hoa` đưa mỗi cột đầu vào về khoảng [0, 1] bằng công thức `zⱼ = (xⱼ − aⱼ) / sⱼ`, với `aⱼ = min(xⱼ)` và `sⱼ = max(xⱼ) − aⱼ`. Cột `y` giữ nguyên. Sau khi hồi quy trên các cột `zⱼ`, chương trình đổi hệ số về thang gốc bằng `wⱼ = bⱼ / sⱼ` và `w₀ = b₀ − Σ aⱼwⱼ` rồi so với kết quả ban đầu.
+Cả hai lệnh lấy **nghiệm Fraction trên dữ liệu gốc** làm mốc. `doi_chieu_float` so nghiệm `float` thô với mốc này. `doi_chieu_chuan_hoa` giải thêm bài toán sau khi đổi thang, rồi đưa các hệ số về thang gốc để so với cùng một mốc.
 
-Cả hai lệnh còn in độ lệch dự đoán lớn nhất trên các điểm gốc và chênh lệch tuyệt đối của tổng bình phương sai số (SSE). Để đo được cả sai số rất nhỏ, chương trình dùng `Fraction` để giữ đúng giá trị nhị phân của từng hệ số `float` trước khi tính các độ lệch. Các độ lệch chỉ được làm tròn khi in.
+Mỗi nghiệm có tổng bình phương sai số (SSE) và kết quả `kiem_chung`. Giá trị `True` nghĩa là Xᵀ(Xw − y) bằng 0 chính xác. Khi đánh giá nghiệm `float`, chương trình dùng `Fraction` để giữ nguyên giá trị nhị phân của từng hệ số. Bảng in độ lệch tuyệt đối, độ lệch phần trăm theo trị tuyệt đối của hệ số mốc, độ lệch dự đoán lớn nhất và chênh lệch SSE. Phần trăm không xác định khi hệ số mốc bằng 0. Dấu ≈ đánh dấu số dài đã rút gọn khi in.
 
-| So sánh trên ví dụ 4 điểm | Độ lệch hệ số lớn nhất |
-|---|---:|
-| `float` so với `Fraction` trên dữ liệu gốc | `3.552714e-16` |
-| `Fraction` trước và sau chuẩn hóa | `0` |
-| `float` trước và sau chuẩn hóa | `2.220446e-16` |
+#### Ba ví dụ có sẵn
 
-Hai lần tính bằng `Fraction` đều cho `w₀ = w₁ = 9/10`. Với dữ liệu khác, hai lần tính bằng `float` cũng có thể trùng nhau.
+1. **Bốn điểm** của `main.py` cho `w₀ = w₁ = 9/10` và SSE bằng `7/10`. Nghiệm `float` thô chỉ lệch tối đa `3.552714e-16` ở các hệ số nhưng vẫn có `kiem_chung = False`.
+2. **Đa thức bậc 3 theo năm** dùng dữ liệu tổng hợp từ năm 2000 đến 2025. Đặt `t = năm − 2000` để sinh `y = 50 − 0.5t + 0.0075t² − 0.0004397t³` bằng số hữu tỉ. Ba cột đầu vào của hồi quy là năm, năm² và năm³. Bảng dưới cho thấy chuẩn hóa làm giảm sai số của hệ số chặn từ 36,35% xuống khoảng 0,01176% trên bộ này.
+3. **Bốn điểm dịch thêm 10⁹** có `x` từ 10⁹ đến 10⁹ + 3. Hệ phương trình dùng `float` thô có chốt bằng 0. Chương trình vẫn in nghiệm chính xác `[-8999999991/10, 9/10]` và SSE bằng `7/10`. Bản chuẩn hóa tiếp tục giải được bằng `float`.
+
+| Nghiệm trên ví dụ bậc 3 | w₀ (làm tròn đến đơn vị) | Độ lệch w₀ so với mốc | SSE | `kiem_chung` |
+|---|---:|---:|---:|---|
+| `Fraction` gốc và sau chuẩn hóa | 3548650 | 0% | 0 | `True` |
+| `float` thô | 2258631 | 36,35240% | ≈ 0,07037362 | `False` |
+| `float` sau chuẩn hóa | 3549067 | 0,01175760% | ≈ 7,361785 × 10⁻⁹ | `False` |
+
+#### Cách đổi thang
+
+Với mỗi cột đầu vào, đặt `aⱼ = min(xⱼ)` và `sⱼ = max(xⱼ) − aⱼ`. Chương trình đưa `zⱼ = (xⱼ − aⱼ) / sⱼ` về [0, 1] và giữ nguyên `y`. Từ các hệ số `b` trên thang mới, chương trình tính lại `wⱼ = bⱼ / sⱼ` và `w₀ = b₀ − Σ aⱼwⱼ`. Với `float`, phép cộng này dùng `math.fsum` để tránh khác biệt giữa các phiên bản Python. Hai nghiệm `Fraction` phải trùng tuyệt đối. Mức cải thiện của `float` tùy dữ liệu.
+
+Chương trình bỏ qua bộ thiếu hạng vì nghiệm không duy nhất. Nếu riêng phép giải `float` thất bại, chương trình báo nguyên nhân và tiếp tục. CSV hỏng hoặc nghiệm `Fraction` sai sau quy đổi khiến chương trình trả mã 1 sau khi xử lý các file còn lại.
 
 ## Cấu trúc dự án
 
@@ -103,10 +112,10 @@ hoi_quy_chinh_xac/
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
-| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 14:46) |
-| `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 14:46) |
+| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 16:07) |
+| `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 16:07) |
 | `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 14:46) |
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 16:07) |
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
