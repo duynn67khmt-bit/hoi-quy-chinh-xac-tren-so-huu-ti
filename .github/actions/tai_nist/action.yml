@@ -1,0 +1,18 @@
+name: Tải số liệu NIST
+description: Tải ba file gốc rồi đổi sang CSV. NIST không trả lời thì báo và đi tiếp, các test cần số liệu này sẽ tự bỏ qua.
+
+runs:
+  using: composite
+  steps:
+    - name: Tải số liệu NIST và đổi sang CSV
+      shell: bash
+      continue-on-error: true
+      run: |
+        goc=hoi_quy_chinh_xac/du_lieu/goc
+        mkdir -p "$goc"
+        for bo in Norris Longley Filip; do
+          curl -fsSL --retry 2 --connect-timeout 10 --max-time 30 -o "$goc/$bo.dat" \
+            "https://www.itl.nist.gov/div898/strd/lls/data/LINKS/DATA/$bo.dat" \
+            || { echo "::warning::Không tải được $bo.dat từ NIST"; break; }
+        done
+        python -m hoi_quy_chinh_xac.doi_nist

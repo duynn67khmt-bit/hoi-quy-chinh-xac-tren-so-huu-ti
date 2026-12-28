@@ -3,8 +3,8 @@ FROM python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac3
 
 # libtk8.6 cho tkinter, z3 cho M8, tini để đóng container cho gọn.
 # Bốn gói sau đưa cửa sổ lên trình duyệt: màn hình ảo, trang web, cầu nối và khung cửa sổ.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
+RUN apt-get -o Acquire::Retries=3 update \
+ && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
       libtk8.6 z3 tini fonts-dejavu-core \
       tigervnc-standalone-server novnc websockify matchbox-window-manager \
  && rm -rf /var/lib/apt/lists/* \

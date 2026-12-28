@@ -19,7 +19,7 @@ runs:
           macOS-X64)   ten=elan-x86_64-apple-darwin.tar.gz;      ma=bc2d0b6e303237480fe03080469f758748775a3f84d84c979e6ecce0517f425e ;;
         esac
         cd "$RUNNER_TEMP"
-        curl -sSfL --retry 5 --retry-all-errors -o "$ten" "https://github.com/leanprover/elan/releases/download/v4.5.0/$ten"
+        curl -sSfL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 180 -o "$ten" "https://github.com/leanprover/elan/releases/download/v4.5.0/$ten"
         python - "$ten" "$ma" <<'PY'
         import hashlib, shutil, sys
         ten, ma = sys.argv[1:]
@@ -45,15 +45,7 @@ runs:
       shell: bash
       run: python -m hoi_quy_chinh_xac.sinh_lean
 
-    - name: Dữ liệu NIST (không tải được thì bỏ qua test của NIST)
-      shell: bash
-      continue-on-error: true
-      run: |
-        goc=hoi_quy_chinh_xac/du_lieu/goc; mkdir -p "$goc"
-        for bo in Norris Longley Filip; do
-          curl -fsSL --retry 3 --max-time 60 -o "$goc/$bo.dat" "https://www.itl.nist.gov/div898/strd/lls/data/LINKS/DATA/$bo.dat"
-        done
-        python -m hoi_quy_chinh_xac.doi_nist
+    - uses: ./.github/actions/tai_nist
 
     - name: Test
       shell: bash

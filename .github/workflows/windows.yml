@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   windows:
-    name: Python ${{ matrix.python }}
+    name: Windows, Python ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:

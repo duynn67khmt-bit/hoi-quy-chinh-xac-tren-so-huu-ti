@@ -312,7 +312,7 @@ Mỗi lần push lên `main` hoặc mở, cập nhật pull request, GitHub Acti
 
 | Mục | Máy | Việc |
 |---|---|---|
-| Chấm từng file | Ubuntu, Python 3.14 và 3.10 | cài gói, tải số liệu NIST, chấm từng file, chạy mọi test |
+| Chấm từng file | Ubuntu, Python 3.10 và 3.14 | cài gói, tải số liệu NIST, chấm từng file, chạy mọi test |
 | Windows | Windows Server 2025, Python 3.10 và 3.14 | cài gói, chấm từng file, chạy mọi test |
 | macOS | macOS 26, Python 3.13 (Tk 8.6) và 3.14 (Tk 9) | như Windows, thêm Lean 4 |
 | Docker | máy Intel và máy ARM | dựng ảnh, in báo cáo, chạy mọi test trong ảnh, mở giao diện |
