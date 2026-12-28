@@ -360,12 +360,22 @@ def test_main_csv_o_qua_dai(tmp_path, capsys):
     assert "[9/10, 9/10]" in capsys.readouterr().out
 
 
+def test_main_in_duoc_khi_dau_ra_khong_phai_utf8(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+    tep = tmp_path / "bon_diem.csv"
+    tep.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    kq = subprocess.run([sys.executable, "-m", "hoi_quy_chinh_xac.main", str(tep)],
+                        capture_output=True, encoding="utf-8", timeout=30, cwd=f"{main.THU_MUC}/..")
+    assert kq.returncode == 0, kq.stderr
+    assert "KẾT LUẬN: mọi phần đã chạy đều đạt" in kq.stdout.splitlines()
+
+
 def test_main_csv_thieu_ngoac_kep(tmp_path):
     hong, tot = tmp_path / "hong.csv", tmp_path / "tot.csv"
     hong.write_text('x,y\n0,1\n1,"2\n', encoding="utf-8")
     tot.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
     kq = subprocess.run([sys.executable, "-m", "hoi_quy_chinh_xac.main", str(hong), str(tot)],
-                        capture_output=True, text=True, timeout=30)
+                        capture_output=True, encoding="utf-8", timeout=30, cwd=f"{main.THU_MUC}/..")
     assert kq.returncode == 1 and "hong.csv" in kq.stderr and "tot.csv" not in kq.stderr
     assert "[9/10, 9/10]" in kq.stdout and "Traceback" not in kq.stderr
 
