@@ -16,6 +16,7 @@ from decimal import Decimal, localcontext
 from fractions import Fraction as F
 
 from hoi_quy_chinh_xac import main
+from hoi_quy_chinh_xac import sinh_smt2 as smt
 from hoi_quy_chinh_xac import doi_nist as nist
 from hoi_quy_chinh_xac import doi_chieu_float as dc
 from hoi_quy_chinh_xac import doi_chieu_chuan_hoa as ch
@@ -677,6 +678,117 @@ def test_m6_chon_vi_du_va_doc_csv_theo_thu_tu(tmp_path, monkeypatch, capsys):
     a, b = out.split("Bộ dữ liệu: a.csv")[1].split("Bộ dữ liệu: b.csv")
     assert a.count("kiem_chung = True") == 4 and "Thiếu hạng" in b
     assert "SSE = 0" in a and "kiem_chung = False" not in a
+
+
+# ---------- M8: sinh SMT-LIB và kiểm tra bằng Z3 ----------
+
+def test_smt2_cach_viet_so():
+    assert smt.so_smt2(0) == "0"
+    assert smt.so_smt2(F(18, 20)) == "(/ 9 10)"
+    assert smt.so_smt2(-3) == "(- 3)"
+    assert smt.so_smt2("-4/3") == "(- (/ 4 3))"
+    # Giữ giá trị nhị phân của float, không chuyển qua chuỗi thập phân.
+    assert smt.so_smt2(0.1) == "(/ 3602879701896397 36028797018963968)"
+
+
+def test_smt2_cau_hoi_va_do_dai_nghiem():
+    van_ban = smt.sinh_smt2(BON_DIEM, hoi_quy(BON_DIEM))
+    assert van_ban.count("(check-sat)") == 1 and van_ban.endswith("(check-sat)\n")
+    assert "(assert (or (distinct v0 (/ 9 10)) (distinct v1 (/ 9 10))))" in van_ban
+    assert "(assert (<= (sse v0 v1) (sse (/ 9 10) (/ 9 10))))" in van_ban
+    for w in ([], [1], [1, 2, 3]):
+        assert isinstance(bat_loi(smt.sinh_smt2, BON_DIEM, w), AssertionError)
+
+
+def test_smt2_tep_va_bao_cao_khop_nhau(tmp_path):
+    tep = smt.THU_MUC_Z3 / "toi_uu.smt2"
+    van_ban = smt.sinh_smt2(BON_DIEM, hoi_quy(BON_DIEM))
+    assert tep.read_text(encoding="utf-8") == van_ban
+    ma = hashlib.sha256(van_ban.encode("utf-8")).hexdigest()
+    crlf = tmp_path / "crlf.smt2"
+    crlf.write_bytes(van_ban.replace("\n", "\r\n").encode("utf-8"))
+    assert smt.ma_sha256(crlf) == smt.ma_sha256(tep) == ma
+    dong = (smt.THU_MUC_Z3 / "ket_qua.txt").read_text(encoding="utf-8").splitlines()
+    assert len(dong) == 5
+    assert dong[:2] == ["File: toi_uu.smt2", f"SHA-256: {ma}"]
+    assert re.match(r"Z3: \d+\.\d+", dong[2])
+    assert re.fullmatch(r"Ngày chạy: \d{4}-\d{2}-\d{2}", dong[3])
+    assert dong[4] == "Trả lời: unsat"
+
+
+def _hoi_z3(tmp_path, rows, w):
+    tep = tmp_path / "cau hoi.smt2"
+    tep.write_text(smt.sinh_smt2(rows, w), encoding="utf-8", newline="\n")
+    try:
+        tra_loi, phien_ban = smt.chay_z3(tep)
+    except FileNotFoundError:
+        raise unittest.SkipTest("Không có chương trình z3 trong PATH") from None
+    assert re.search(r"\d+\.\d+", phien_ban)
+    return tra_loi
+
+
+def test_z3_bon_diem_unsat(tmp_path):
+    assert _hoi_z3(tmp_path, BON_DIEM, hoi_quy(BON_DIEM)) == "unsat"
+
+
+def test_z3_nhieu_bien_am_va_phan_so_unsat(tmp_path):
+    rows = [[-1, 0, F(-10, 3)], [0, F(1, 3), F(-7, 3)], [0, -1, F(5, 3)], [F(1, 2), -2, F(17, 3)]]
+    assert _hoi_z3(tmp_path, rows, [F(-4, 3), 2, -3]) == "unsat"
+
+
+def test_z3_chi_co_he_so_chan_unsat(tmp_path):
+    assert _hoi_z3(tmp_path, [[-1], [2], [3]], [F(4, 3)]) == "unsat"
+
+
+def test_z3_nghiem_sai_sat(tmp_path):
+    assert _hoi_z3(tmp_path, BON_DIEM, [1, 1]) == "sat"
+
+
+def test_z3_lech_mot_phan_muoi_mu_ba_muoi_sat(tmp_path):
+    w = hoi_quy(BON_DIEM)
+    w[1] += F(1, 10**30)
+    assert _hoi_z3(tmp_path, BON_DIEM, w) == "sat"
+
+
+def test_z3_nghiem_float_sat(tmp_path):
+    assert _hoi_z3(tmp_path, BON_DIEM, hoi_quy_float(BON_DIEM)) == "sat"
+
+
+def test_z3_toi_uu_khong_duy_nhat_sat(tmp_path):
+    # x2 = 2*x1. Hai nghiệm khác nhau đều cho SSE bằng 0.
+    rows = [[0, 0, 1], [1, 2, 3], [2, 4, 5]]
+    w = [1, 2, 0]
+    assert kiem_chung(rows, w) and kiem_chung(rows, [1, 0, 1])
+    assert _hoi_z3(tmp_path, rows, w) == "sat"
+
+
+def test_smt2_chua_kiem_giu_nguyen_ket_qua(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(smt, "THU_MUC_Z3", tmp_path)
+    tep = tmp_path / "ket_qua.txt"
+    tep.write_bytes(b"ket qua cu\r\n")
+
+    def khong_chay_duoc(duong_dan):
+        raise loi
+
+    monkeypatch.setattr(smt, "chay_z3", khong_chay_duoc)
+    for loi in (FileNotFoundError("z3"), subprocess.TimeoutExpired("z3", 60)):
+        assert smt.main() == 1
+        assert "chưa kiểm" in capsys.readouterr().out
+        assert tep.read_bytes() == b"ket qua cu\r\n"
+        assert (tmp_path / "toi_uu.smt2").is_file()
+
+
+def test_smt2_ghi_dung_cau_tra_loi_va_ma_thoat(tmp_path, monkeypatch):
+    monkeypatch.setattr(smt, "THU_MUC_Z3", tmp_path)
+    for tra_loi, ma_thoat in (("sat", 1), ("unknown", 1), ("unsat", 0)):
+        monkeypatch.setattr(smt, "chay_z3", lambda tep: (tra_loi, "Z3 version 1.2.3"))
+        assert smt.main() == ma_thoat
+        bai_toan = (tmp_path / "toi_uu.smt2").read_bytes()
+        bao_cao = (tmp_path / "ket_qua.txt").read_bytes()
+        assert b"\r" not in bai_toan + bao_cao
+        dong = bao_cao.decode("utf-8").splitlines()
+        assert len(dong) == 5 and dong[1] == "SHA-256: " + hashlib.sha256(bai_toan).hexdigest()
+        assert dong[2] == "Z3: 1.2.3" and dong[4] == f"Trả lời: {tra_loi}"
 
 
 # ---------- M10: chuyển đổi và đối chiếu NIST ----------

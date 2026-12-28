@@ -1,0 +1,5 @@
+File: toi_uu.smt2
+SHA-256: 010b1e857e3b2a242a26c1e8d90dc91c9b3449cd9bbbe8c973f3c31a3d145fd7
+Z3: 4.13.3 - 64 bit
+Ngày chạy: 2026-12-28
+Trả lời: unsat
