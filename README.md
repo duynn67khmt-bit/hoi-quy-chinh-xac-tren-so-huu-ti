@@ -25,7 +25,7 @@ Trên Windows thì gõ `python` thay cho `python3`. Nhờ `-e`, pip trỏ thẳn
 
 ```bash
 python3 -m pytest                       # chạy mọi test
-python3 hoi_quy_chinh_xac/main.py       # chạy cả quy trình với các file .csv trong du_lieu/
+python3 hoi_quy_chinh_xac/main.py       # chạy ví dụ 4 điểm, rồi các file CSV trong du_lieu/ theo tên
 python3 hoi_quy_chinh_xac/main.py a.csv # chạy với file CSV của mình
 ```
 
@@ -49,7 +49,7 @@ python3 -m hoi_quy_chinh_xac.doi_chieu_float
 python3 -m hoi_quy_chinh_xac.doi_chieu_chuan_hoa
 ```
 
-Có thể thêm một hoặc nhiều đường dẫn CSV sau tên mô-đun, chẳng hạn `examples/sample.csv`. Cột cuối là `y`. Khi không truyền đường dẫn, chương trình đọc các file CSV trong `hoi_quy_chinh_xac/du_lieu/`. Nếu thư mục chưa có CSV, chương trình chạy ba ví dụ dưới đây.
+Có thể thêm một hoặc nhiều đường dẫn CSV sau tên mô-đun, chẳng hạn `examples/sample.csv`. Cột cuối là `y`. Khi không truyền đường dẫn, mỗi lệnh chạy ba ví dụ dưới đây trước, rồi đọc tất cả CSV trong `hoi_quy_chinh_xac/du_lieu/` theo thứ tự tên. Khi có đường dẫn, chương trình chỉ chạy các file được chỉ định.
 
 Cả hai lệnh lấy **nghiệm Fraction trên dữ liệu gốc** làm mốc. `doi_chieu_float` so nghiệm `float` thô với mốc này. `doi_chieu_chuan_hoa` giải thêm bài toán sau khi đổi thang, rồi đưa các hệ số về thang gốc để so với cùng một mốc.
 
@@ -81,6 +81,38 @@ Với mỗi cột đầu vào, đặt `aⱼ = min(xⱼ)` và `sⱼ = max(xⱼ) �
 
 Chương trình bỏ qua bộ thiếu hạng vì nghiệm không duy nhất. Nếu riêng phép giải `float` thất bại, chương trình báo nguyên nhân và tiếp tục. CSV hỏng hoặc nghiệm `Fraction` sai sau quy đổi khiến chương trình trả mã 1 sau khi xử lý các file còn lại.
 
+### M10 – Đối chiếu với kết quả NIST
+
+Chạy các lệnh sau ở thư mục gốc sau khi cài thư viện. Cách tải trên Windows bằng `curl.exe`, trích dẫn, ngày tải và mã SHA-256 nằm trong [NGUON.md](hoi_quy_chinh_xac/du_lieu/NGUON.md).
+
+```bash
+goc=hoi_quy_chinh_xac/du_lieu/goc
+mkdir -p "$goc"
+for bo in Norris Longley Filip; do
+  curl -fSL --retry 3 -o "$goc/$bo.dat" "https://www.itl.nist.gov/div898/strd/lls/data/LINKS/DATA/$bo.dat"
+done
+python3 -m hoi_quy_chinh_xac.doi_nist
+python3 -m pytest -v -k test_nist_
+python3 -m hoi_quy_chinh_xac.main
+python3 -m hoi_quy_chinh_xac.doi_chieu_float
+```
+
+`doi_nist` kiểm tra SHA-256 trên từng file gốc rồi đọc phạm vi dòng trong mục Data. Chương trình chuyển y xuống cuối, giữ nguyên cách viết các số đầu vào và dùng `Fraction` để tính thêm x² đến x¹⁰ cho Filip. Nếu một bộ lỗi, chương trình vẫn xử lý hai bộ còn lại rồi trả mã 1.
+
+**Kết quả chạy trên ba bộ StRD.** Với mỗi bộ, `kiem_chung` trả về `True` cho nghiệm `Fraction`. Ba test đọc trực tiếp các hệ số và tổng bình phương sai số (SSE) từ mục Certified Values trong file gốc. Cả 20 hệ số, tính cả hệ số chặn, và cả 3 SSE đều khớp khi làm tròn đến 15 chữ số có nghĩa.
+
+| Bộ | Số điểm | Hệ số khớp NIST | SSE của Fraction, khớp NIST | Độ lệch hệ số lớn nhất của float thô | Chênh lệch SSE |
+|---|---:|---:|---:|---:|---:|
+| Norris | 36 | 2/2 | `26.6173985294224` | `1.190897e-14` | `6.272300e-26` |
+| Longley | 16 | 7/7 | `836424.055505915` | `0.02177948` | `5.572260e-11` |
+| Filip | 82 | 11/11 | `0.000795851382172941` | `2590.942` | `0.0002691352` |
+
+Hai cột cuối đo độ lệch tuyệt đối của nghiệm `float` thô so với `Fraction` trên cùng dữ liệu. Trên Filip, SSE của `float` thô cao hơn mức tối thiểu **33,82%**. Độ lệch dự đoán lớn nhất trên 82 điểm là `0.004662846`.
+
+Khi thiếu CSV, Pytest bỏ qua test của riêng bộ đó. Để kiểm đủ M10, tìm ba dòng `test_nist_norris`, `test_nist_longley` và `test_nist_filip` có trạng thái `PASSED` trong kết quả `pytest -v`.
+
+File gốc và CSV chỉ dùng tại máy chạy. [Bản quyền NIST](https://www.nist.gov/srd/public-law) thuộc U.S. Secretary of Commerce. Giấy phép MIT của repo không áp dụng cho các số liệu này. Git bỏ qua cả thư mục `goc/` và ba CSV. Chỉ đóng gói để phát hành từ bản sao sạch, vì cấu hình đóng gói có thể thu cả CSV cục bộ.
+
 ## Cấu trúc dự án
 
 Thư mục `hoi_quy_chinh_xac/` chứa phần triển khai của nhóm. Trong bảng dưới, ✅ đánh dấu các file đã có mã. Các file còn lại **đang rỗng (0 byte)**.
@@ -96,12 +128,15 @@ hoi_quy_chinh_xac/
 ├─ chung_chi.py         Xᵀe == 0, hạng đủ
 ├─ sinh_smt2.py         dữ liệu → .smt2
 ├─ sinh_lean.py         dữ liệu → .lean
+├─ doi_nist.py         kiểm SHA-256 và đổi file StRD sang CSV
 ├─ doi_chieu_float.py   chính xác vs float
 ├─ doi_chieu_chuan_hoa.py  thô vs chuẩn hóa
 ├─ kiem_rang_buoc.py    không if, chỉ stdlib
 ├─ kiem_tra.py          test riêng của nhóm (Pytest)
-├─ du_lieu/             số liệu do thầy đưa (tạm thời chưa có file .csv)
-│  └─ NGUON.md          nguồn, ngày tải
+├─ du_lieu/
+│  ├─ NGUON.md          nguồn, ngày tải, mã SHA-256 và cách tải
+│  ├─ goc/              ba file .dat của NIST (chỉ có ở máy chạy)
+│  └─ norris.csv, longley.csv, filip.csv (tạo tại máy chạy)
 ├─ z3/
 │  └─ toi_uu.smt2
 └─ lean/                project Mathlib
@@ -116,15 +151,16 @@ hoi_quy_chinh_xac/
 | `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `main.py` | ✅ hoàn thành (2026-12-28 12:20), sau này ghi thêm file `.smt2` và `.lean` | 
+| `main.py` | ✅ hoàn thành (2026-12-28 19:04), sau này ghi thêm file `.smt2` và `.lean` |
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
-| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 16:23) |
+| `doi_nist.py` | ✅ hoàn thành (2026-12-28 19:04) |
+| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 19:04) |
 | `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 16:07) |
 | `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 16:23) |
-| `du_lieu/NGUON.md` | rỗng, chờ code | 
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 19:04) |
+| `du_lieu/NGUON.md` | ✅ hoàn thành (2026-12-28 19:04) |
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
 
@@ -146,7 +182,7 @@ Lưu ý về `lean/`: hiện mới có `ToiUu.lean` rỗng, **chưa** có `lakef
 
 ## Chấm tự động (CI)
 
-Mỗi lần push lên `main` hoặc mở/cập nhật pull request, GitHub Actions cài thư viện bằng pip, dùng thử thư viện từ ngoài repo, chạy `python3 cong_cu/cham.py` rồi chạy mọi test bằng Pytest. Bảng kết quả hiện ở trang Summary của lần chạy (tab **Actions**). Chạy trên máy cũng được: `python3 cong_cu/cham.py` (cần Python ≥ 3.10; Z3 và Pytest không bắt buộc).
+Mỗi lần push lên `main` hoặc mở/cập nhật pull request, GitHub Actions cài thư viện bằng pip, tải và chuyển đổi ba bộ NIST, dùng thử thư viện từ ngoài repo, chạy `python3 cong_cu/cham.py` rồi chạy mọi test bằng Pytest. Bước tải và đổi dữ liệu có `continue-on-error: true` để CI vẫn kiểm tra phần còn lại khi NIST không truy cập được. Bảng kết quả hiện ở trang Summary của lần chạy (tab **Actions**). Chạy trên máy cũng được: `python3 cong_cu/cham.py` (cần Python ≥ 3.10; Z3 và Pytest không bắt buộc).
 
 | Kết quả | Nghĩa |
 |---|---|
@@ -169,11 +205,12 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `giai_he.py` | `giai(A, b)`: giải A·w = b, trả list `Fraction` |
 | `hoi_quy.py` | `hoi_quy(rows)` nhận các hàng x₁ … xₖ, y và trả w = [hệ số chặn, w₁, …, wₖ]. Các hàng khác số cột gây lỗi `ValueError`. |
 | `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction` và báo `ValueError` kèm số dòng nếu số cột khác tiêu đề. |
-| `main.py` | Chạy `python3 main.py` không cần tham số: giải và kiểm chứng từng bộ dữ liệu, báo nghiệm có duy nhất không, kiểm quy tắc của nhóm rồi chạy `kiem_tra.py`. Ghi thêm tên file CSV để thử dữ liệu khác. Thoát với mã 1 khi có phần chưa đạt. |
+| `main.py` | Khi không có tham số, giải và kiểm chứng ví dụ 4 điểm trước các CSV trong `du_lieu/`, báo nghiệm có duy nhất không, kiểm quy tắc của nhóm rồi chạy `kiem_tra.py`. Ghi thêm tên file CSV để thử dữ liệu khác. Thoát với mã 1 khi có phần chưa đạt. |
 | `chung_chi.py` | `kiem_chung(rows, w)` trả `True` khi và chỉ khi Xᵀ(Xw − y) = 0 chính xác. Nếu `w` sai số phần tử, hàm báo `AssertionError`. `du_hang_cot(rows)` kiểm tra các cột của X, kể cả cột 1 ứng với hệ số chặn, có độc lập tuyến tính hay không. Nghiệm tối ưu là duy nhất khi và chỉ khi X đủ hạng cột. |
 | `sinh_smt2.py` | `sinh_smt2(rows, w)`: trả văn bản SMT-LIB hỏi "có v ≠ w nào mà SSE(v) ≤ SSE(w) không" |
 | `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
-| `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py` | chạy được không cần tham số |
+| `doi_nist.py` | Kiểm SHA-256 và chuyển đổi từng bộ độc lập. Pytest kiểm tra bằng dữ liệu tự tạo và đối chiếu với NIST khi có CSV. |
+| `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py` | Chạy ba ví dụ trước các CSV trong `du_lieu/` khi không có tham số. |
 | `kiem_tra.py` | các hàm `test_…` dùng `assert`; Pytest phải tìm thấy ít nhất một hàm và mọi test đều đạt |
 | `kiem_rang_buoc.py` | `kiem_tra_tep(duong_dan)`: trả danh sách vi phạm, rỗng nếu file sạch |
 | `z3/toi_uu.smt2` | bài toán Z3 cho ví dụ 4 điểm |
