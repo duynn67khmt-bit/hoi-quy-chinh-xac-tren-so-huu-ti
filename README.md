@@ -27,6 +27,7 @@ Trên Windows thì gõ `python` thay cho `python3`. Nhờ `-e`, pip trỏ thẳn
 python3 -m pytest                       # chạy mọi test
 python3 hoi_quy_chinh_xac/main.py       # chạy ví dụ 4 điểm, rồi các file CSV trong du_lieu/ theo tên
 python3 hoi_quy_chinh_xac/main.py a.csv # chạy với file CSV của mình
+python3 -m hoi_quy_chinh_xac.giao_dien  # mở giao diện
 ```
 
 Cài xong thì gọi được thư viện từ bất kỳ thư mục nào:
@@ -41,6 +42,30 @@ kiem_chung(rows, w)                                       # True: w đúng là n
 ```
 
 Dữ liệu nằm trong file CSV thì đọc bằng `doc("ten_file.csv")`, cũng import từ `hoi_quy_chinh_xac`.
+
+### M7 – Giao diện
+
+```bash
+python3 -m hoi_quy_chinh_xac.giao_dien               # ba ví dụ có sẵn, rồi các CSV trong du_lieu/
+python3 -m hoi_quy_chinh_xac.giao_dien a.csv b.csv   # mở thêm file của mình
+```
+
+![Trang trước và sau với bộ bậc 3, chụp trên Windows 11](anh/giao_dien.png)
+
+Cửa sổ dùng như terminal và có ba trang. **Trước và sau** đặt nghiệm `float` cạnh nghiệm của nhóm, các chữ số sai của `float` được gạch chân đỏ. **Từng bước** đi qua từng phép khử Gauss-Jordan bằng phân số. **Chứng minh** chỉ ra vì sao nghiệm là tốt nhất và duy nhất, với đúng các số của bộ đang xem.
+
+| Phím hoặc lệnh | Việc |
+|---|---|
+| Enter, mũi tên trái | tới bước kế, lùi một bước |
+| `1` `2` `3` | đổi trang |
+| Tab, `bo 2` | đổi bộ dữ liệu |
+| `mo` hoặc Ctrl+O | chọn một file CSV, cột cuối là y |
+| `thu 1 1` | thử một nghiệm khác, xem SSE có nhỏ hơn được không |
+| `z3`, `lean` | xem nguyên văn file chứng minh và kết quả máy kiểm |
+| Ctrl và +, −, 0 hoặc lăn chuột | cỡ chữ |
+| F11, `giup`, `thoat` | toàn màn hình, danh sách lệnh, đóng cửa sổ |
+
+Cửa sổ dùng `tkinter` của thư viện chuẩn. Trên Windows và macOS, bộ cài từ python.org đã kèm sẵn. Trên Ubuntu cần `sudo apt install python3-tk`. Kết quả Z3 và Lean chỉ được hiện khi mã SHA-256 đã lưu còn khớp với file, không thì trang ghi là chưa kiểm.
 
 ### M6 – Đối chiếu với float và kiểm tra khi đổi thang
 
@@ -163,6 +188,8 @@ hoi_quy_chinh_xac/
 ├─ hoi_quy.py           lõi
 ├─ nhap_du_lieu.py      CSV → Fraction
 ├─ main.py              chạy tất cả
+├─ giao_dien.py         cửa sổ kiểu terminal (tkinter)
+├─ trang.py             phần tính và nội dung các trang của giao diện
 ├─ chung_chi.py         Xᵀe == 0, hạng đủ
 ├─ sinh_smt2.py         sinh SMT-LIB và chạy Z3
 ├─ sinh_lean.py         dữ liệu → .lean
@@ -171,6 +198,7 @@ hoi_quy_chinh_xac/
 ├─ doi_chieu_chuan_hoa.py  thô vs chuẩn hóa
 ├─ kiem_rang_buoc.py    không if, chỉ stdlib
 ├─ kiem_tra.py          test riêng của nhóm (Pytest)
+├─ test_trang.py, test_giao_dien.py   test của giao diện
 ├─ du_lieu/
 │  ├─ NGUON.md          nguồn, ngày tải, mã SHA-256 và cách tải
 │  ├─ goc/              ba file .dat của NIST (chỉ có ở máy chạy)
@@ -191,6 +219,8 @@ hoi_quy_chinh_xac/
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-28 12:04) | 
 | `main.py` | ✅ hoàn thành (2026-12-28 19:04), sau này ghi thêm file `.smt2` và `.lean` |
+| `giao_dien.py`, `trang.py` | ✅ hoàn thành (2026-12-28 21:40), đợi M9 để có kết quả Lean |
+| `test_giao_dien.py`, `test_trang.py` | ✅ hoàn thành (2026-12-28 21:40) |
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | ✅ hoàn thành (2026-12-28 21:09) |
 | `sinh_lean.py` | rỗng, chờ code | 
@@ -222,7 +252,7 @@ Lưu ý về `lean/`: hiện mới có `ToiUu.lean` rỗng, **chưa** có `lakef
 
 ## Chấm tự động (CI)
 
-Mỗi lần push lên `main` hoặc mở/cập nhật pull request, GitHub Actions cài thư viện bằng pip, tải và chuyển đổi ba bộ NIST, dùng thử thư viện từ ngoài repo, chạy `python3 cong_cu/cham.py` rồi chạy mọi test bằng Pytest. Bước tải và đổi dữ liệu có `continue-on-error: true` để CI vẫn kiểm tra phần còn lại khi NIST không truy cập được. Bảng kết quả hiện ở trang Summary của lần chạy (tab **Actions**). Chạy trên máy cũng được: `python3 cong_cu/cham.py` (cần Python ≥ 3.10; Z3 và Pytest không bắt buộc).
+Mỗi lần push lên `main` hoặc mở/cập nhật pull request, GitHub Actions cài thư viện bằng pip, tải và chuyển đổi ba bộ NIST, dùng thử thư viện từ ngoài repo, chạy `python3 cong_cu/cham.py` rồi chạy mọi test bằng Pytest. Pytest chạy trên màn hình ảo, nên cửa sổ giao diện được mở và bấm phím thật. Bước tải và đổi dữ liệu có `continue-on-error: true` để CI vẫn kiểm tra phần còn lại khi NIST không truy cập được. Bảng kết quả hiện ở trang Summary của lần chạy (tab **Actions**). Chạy trên máy cũng được: `python3 cong_cu/cham.py` (cần Python ≥ 3.10; Z3 và Pytest không bắt buộc).
 
 | Kết quả | Nghĩa |
 |---|---|
@@ -246,6 +276,8 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `hoi_quy.py` | `hoi_quy(rows)` nhận các hàng x₁ … xₖ, y và trả w = [hệ số chặn, w₁, …, wₖ]. Các hàng khác số cột gây lỗi `ValueError`. |
 | `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction` và báo `ValueError` kèm số dòng nếu số cột khác tiêu đề. |
 | `main.py` | Khi không có tham số, giải và kiểm chứng ví dụ 4 điểm trước các CSV trong `du_lieu/`, báo nghiệm có duy nhất không, kiểm quy tắc của nhóm rồi chạy `kiem_tra.py`. Ghi thêm tên file CSV để thử dữ liệu khác. Thoát với mã 1 khi có phần chưa đạt. |
+| `trang.py` | Các trang trả về chữ nên không cần cửa sổ để kiểm. Trang 1 có nghiệm của cả hai bên kèm kết quả kiểm chứng, bước khử cuối trùng nghiệm, trang 3 có Xᵀr = 0. |
+| `giao_dien.py` | Nạp được cả khi máy thiếu `tkinter`. Mọi kiểu chữ trong `trang.py` đều có màu. |
 | `chung_chi.py` | `kiem_chung(rows, w)` trả `True` khi và chỉ khi Xᵀ(Xw − y) = 0 chính xác. Nếu `w` sai số phần tử, hàm báo `AssertionError`. `du_hang_cot(rows)` kiểm tra các cột của X, kể cả cột 1 ứng với hệ số chặn, có độc lập tuyến tính hay không. Nghiệm tối ưu là duy nhất khi và chỉ khi X đủ hạng cột. |
 | `sinh_smt2.py` | `sinh_smt2(rows, w)` sinh câu hỏi về tính tối ưu duy nhất. `chay_z3(tep, giay=60)` trả câu trả lời và phiên bản Z3. |
 | `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
