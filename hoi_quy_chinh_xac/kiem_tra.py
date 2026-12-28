@@ -12,6 +12,8 @@ import sys
 from fractions import Fraction as F
 
 from hoi_quy_chinh_xac import main
+from hoi_quy_chinh_xac.doi_chieu_float import do_lech, hoi_quy_float
+from hoi_quy_chinh_xac.doi_chieu_chuan_hoa import chuan_hoa, ve_thang_goc
 from hoi_quy_chinh_xac.giai_he import giai
 from hoi_quy_chinh_xac.hoi_quy import hoi_quy
 from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
@@ -407,6 +409,89 @@ def test_main_bao_khi_kiem_chung_sai(tmp_path, monkeypatch):
     tep = tmp_path / "bon_diem.csv"
     tep.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
     assert main.chay_mot_tep(tep) is False, "main: kiểm chứng sai mà vẫn báo đạt"
+
+
+# ---------- M6: đối chiếu số học và chuẩn hóa ----------
+
+def test_float_giai_doc_lap_tren_bon_diem():
+    w = hoi_quy(BON_DIEM)
+    wf = hoi_quy_float(BON_DIEM)
+    assert all(isinstance(v, float) for v in wf)
+    # Ép nghiệm chính xác sang float ở cuối sẽ không cho kết quả này.
+    assert wf != list(map(float, w))
+    lech, du_doan, sse = do_lech(BON_DIEM, w, wf)
+    assert 0 < max(lech) < F(1, 10**12)
+    assert 0 < du_doan < F(1, 10**12)
+    assert sse > 0 and kiem_chung(BON_DIEM, wf) is False
+
+
+def test_do_lech_khong_lam_tron_mat_sai_so():
+    # Cùng in là 0.1, nhưng giá trị nhị phân của float lớn hơn 1/10 đúng 1 / (5·2^55).
+    q = F(1, 10)
+    d = F(1, 5 * 2**55)
+    assert do_lech([[q]], [q], [0.1]) == ([d], d, d**2)
+
+
+def test_chuan_hoa_nhieu_bien_co_moc_khac_khong():
+    # y = 1 + 2·x1 − 3·x2. Mỗi biến có mốc và khoảng riêng.
+    rows = [[-2, F(1, 2), F(-9, 2)], [4, F(1, 2), F(15, 2)], [-2, 2, -9], [4, 2, 3], [-1, 1, -4]]
+    z, moc, khoang = chuan_hoa(rows)
+    assert moc == [-2, F(1, 2)] and khoang == [6, F(3, 2)]
+    assert z[-1] == [F(1, 6), F(1, 3), -4]
+    assert [hang[-1] for hang in z] == [hang[-1] for hang in rows]
+    w = ve_thang_goc(hoi_quy(z), moc, khoang)
+    assert all(isinstance(v, F) for v in w)
+    assert w == hoi_quy(rows) == [1, 2, -3]
+    assert kiem_chung(rows, w) is True
+
+
+def test_chuan_hoa_bon_diem_phan_so_trung_float_lech():
+    z, moc, khoang = chuan_hoa(BON_DIEM)
+    w = ve_thang_goc(hoi_quy(z), moc, khoang)
+    assert w == hoi_quy(BON_DIEM) == [F(9, 10), F(9, 10)]
+    assert do_lech(BON_DIEM, w, hoi_quy(BON_DIEM)) == ([0, 0], 0, 0)
+    zf, mf, sf = chuan_hoa(BON_DIEM, float)
+    wf = ve_thang_goc(hoi_quy_float(zf), mf, sf)
+    lech, du_doan, sse = do_lech(BON_DIEM, hoi_quy_float(BON_DIEM), wf)
+    assert max(lech) > 0 and du_doan > 0 and sse > 0
+
+
+def test_chuan_hoa_float_co_the_trung():
+    rows = [[-1, -1], [1, 3]]
+    z, moc, khoang = chuan_hoa(rows, float)
+    w = ve_thang_goc(hoi_quy_float(z), moc, khoang)
+    assert w == hoi_quy_float(rows) == [1.0, 2.0]
+    assert do_lech(rows, w, hoi_quy(rows)) == ([0, 0], 0, 0)
+
+
+def test_chuan_hoa_float_mat_phan_biet_giua_cac_diem():
+    # Sau khi dịch x, cả bốn giá trị đều thành cùng một số khi đổi sang float.
+    rows = [[2**58 + x, y] for x, y in BON_DIEM]
+    z, moc, khoang = chuan_hoa(rows)
+    assert ve_thang_goc(hoi_quy(z), moc, khoang) == hoi_quy(rows)
+    assert isinstance(bat_loi(chuan_hoa, rows, float), ValueError)
+    assert isinstance(bat_loi(hoi_quy_float, rows), ArithmeticError)
+
+
+def test_float_bao_tran_khi_binh_phuong_x():
+    rows = [[-10**155, 1], [10**155, 2]]
+    assert isinstance(bat_loi(hoi_quy_float, rows), ValueError)
+
+
+def test_doi_chieu_csv_tiep_tuc_sau_tep_hong(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+    hong, thieu, tot = tmp_path / "hong.csv", tmp_path / "thieu.csv", tmp_path / "tot.csv"
+    hong.write_text("x,y\n0,1/0\n", encoding="utf-8")
+    thieu.write_text("x,y\n1,2\n1,4\n", encoding="utf-8")
+    tot.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    for ten in ("doi_chieu_float", "doi_chieu_chuan_hoa"):
+        kq = subprocess.run(
+            [sys.executable, "-m", f"hoi_quy_chinh_xac.{ten}", str(hong), str(thieu), str(tot)],
+            capture_output=True, encoding="utf-8", timeout=30, cwd=f"{main.THU_MUC}/..")
+        assert kq.returncode == 1 and "hong.csv" in kq.stderr and "Traceback" not in kq.stderr
+        assert "Thiếu hạng" in kq.stdout and "tot.csv" in kq.stdout
+        assert "Fraction" in kq.stdout and "float" in kq.stdout and "9/10" in kq.stdout
+        assert "Độ lệch SSE" in kq.stdout
 
 
 # Gõ `python3 kiem_tra.py` vẫn được: dòng này gọi Pytest chạy chính file này.
