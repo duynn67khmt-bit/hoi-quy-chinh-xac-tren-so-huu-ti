@@ -144,6 +144,24 @@ Mô-đun chỉ trả mã 0 khi nhận `unsat`. Khi thiếu Z3 hoặc quá 60 gi�
 
 Với dữ liệu khác, `sinh_smt2(rows, w)` trả văn bản SMT-LIB. Mỗi hệ số được đổi bằng `Fraction(x)`, nên hệ số `float` giữ nguyên giá trị nhị phân. Sau khi lưu văn bản vào file, gọi `chay_z3(tep, giay=60)` để nhận cặp `(câu trả lời, phiên bản)`. Cả hai hàm nằm trong `hoi_quy_chinh_xac.sinh_smt2`.
 
+### M9 – Lean 4
+
+Tải [elan](https://github.com/leanprover/elan/releases/tag/v4.5.0) cho hệ điều hành của máy, giải nén và chạy `./elan-init -y --default-toolchain none` (Windows dùng `.\elan-init.exe` với cùng tham số). Mở lại terminal, kích hoạt môi trường Python của dự án rồi chạy từ thư mục gốc. Lean chiếm khoảng 3,3 GB ổ đĩa.
+
+```bash
+elan toolchain install leanprover/lean4:v4.37.1
+python -m hoi_quy_chinh_xac.sinh_lean
+python -m pytest -v -rs hoi_quy_chinh_xac/test_lean.py
+```
+
+`sinh_lean.py` ghi chứng minh cho ví dụ 4 điểm vào `hoi_quy_chinh_xac/lean/ToiUu.lean`. Lean kiểm tra phép tính trên số hữu tỉ và hai định lý `toi_uu`, `duy_nhat`. Chương trình chỉ báo đạt khi Lean thoát mã 0 và cả hai danh sách `#print axioms` chỉ chứa các tiên đề chuẩn sau.
+
+- `propext` cho phép coi hai mệnh đề tương đương là bằng nhau.
+- `Classical.choice` cho phép chọn một phần tử của một kiểu đã biết là không rỗng.
+- `Quot.sound` cho biết hai phần tử tương đương có cùng ảnh trong kiểu thương.
+
+Kết quả lưu trong `lean/ket_qua.txt`. Khi thiếu Lean hoặc quá 300 giây, lệnh báo “chưa kiểm”, trả mã 1 và giữ nguyên báo cáo cũ.
+
 ### M10 – Đối chiếu với kết quả NIST
 
 Chạy các lệnh sau ở thư mục gốc sau khi cài thư viện. Cách tải trên Windows bằng `curl.exe`, trích dẫn, ngày tải và mã SHA-256 nằm trong [NGUON.md](hoi_quy_chinh_xac/du_lieu/NGUON.md).
@@ -192,7 +210,8 @@ hoi_quy_chinh_xac/
 ├─ trang.py             phần tính và nội dung các trang của giao diện
 ├─ chung_chi.py         Xᵀe == 0, hạng đủ
 ├─ sinh_smt2.py         sinh SMT-LIB và chạy Z3
-├─ sinh_lean.py         dữ liệu → .lean
+├─ sinh_lean.py         sinh chứng minh và chạy Lean 4
+├─ test_lean.py         kiểm tra sinh_lean.py và các chứng minh
 ├─ doi_nist.py         kiểm SHA-256 và đổi file StRD sang CSV
 ├─ doi_chieu_float.py   chính xác vs float
 ├─ doi_chieu_chuan_hoa.py  thô vs chuẩn hóa
@@ -206,8 +225,10 @@ hoi_quy_chinh_xac/
 ├─ z3/
 │  ├─ toi_uu.smt2       câu hỏi về nghiệm của ví dụ 4 điểm
 │  └─ ket_qua.txt       SHA-256, phiên bản Z3, ngày chạy và câu trả lời
-└─ lean/                project Mathlib
-   └─ ToiUu.lean
+└─ lean/                chỉ dùng lõi Lean 4
+   ├─ lean-toolchain    phiên bản Lean cho elan
+   ├─ ToiUu.lean        định lý tổng quát và ví dụ 4 điểm
+   └─ ket_qua.txt       SHA-256, phiên bản Lean, ngày chạy và kết luận
 ```
 
 ### Trạng thái và phân công
@@ -219,11 +240,11 @@ hoi_quy_chinh_xac/
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-28 12:04) | 
 | `main.py` | ✅ hoàn thành (2026-12-28 19:04), sau này ghi thêm file `.smt2` và `.lean` |
-| `giao_dien.py`, `trang.py` | ✅ hoàn thành (2026-12-28 21:40), đợi M9 để có kết quả Lean |
+| `giao_dien.py`, `trang.py` | ✅ hoàn thành (2026-12-28 21:40), đọc kết quả Lean từ `lean/ket_qua.txt` |
 | `test_giao_dien.py`, `test_trang.py` | ✅ hoàn thành (2026-12-28 21:40) |
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | ✅ hoàn thành (2026-12-28 21:09) |
-| `sinh_lean.py` | rỗng, chờ code | 
+| `sinh_lean.py`, `test_lean.py` | ✅ hoàn thành (2026-12-28 22:47) |
 | `doi_nist.py` | ✅ hoàn thành (2026-12-28 19:04) |
 | `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 19:04) |
 | `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 16:07) |
@@ -232,7 +253,8 @@ hoi_quy_chinh_xac/
 | `du_lieu/NGUON.md` | ✅ hoàn thành (2026-12-28 19:04) |
 | `z3/toi_uu.smt2` | ✅ hoàn thành (2026-12-28 21:09) |
 | `z3/ket_qua.txt` | ✅ hoàn thành (2026-12-28 21:09) |
-| `lean/ToiUu.lean` | rỗng, chờ code | 
+| `lean/ToiUu.lean`, `lean/lean-toolchain` | ✅ hoàn thành (2026-12-28 22:35) |
+| `lean/ket_qua.txt` | ✅ hoàn thành (2026-12-28 22:47) |
 
 Thời gian hoàn thành là giờ Việt Nam (UTC+7) của commit cuối cùng sửa file đó trên `main`.
 
@@ -248,7 +270,7 @@ Kết quả chấm thật của từng file: xem mục [Chấm tự động (CI)
 
 CI kiểm hai quy tắc đầu và các lệnh `import` trong các file Python đã có mã thuộc danh sách `DAC_TA` của `cong_cu/cham.py`, cùng các file `.py` nằm ngay trong `cong_cu/`, `tests/` và `rational_regression/`. CI không kiểm việc gọi API hay tính lặp lại của kết quả.
 
-Lưu ý về `lean/`: hiện mới có `ToiUu.lean` rỗng, **chưa** có `lakefile`, `lean-toolchain` hay Mathlib (project Lean cần được dựng riêng).
+Thư mục `lean/` dùng Lean 4.37.1 theo `lean-toolchain`, không cần Mathlib hay `lakefile`.
 
 ## Chấm tự động (CI)
 
@@ -280,7 +302,7 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `giao_dien.py` | Nạp được cả khi máy thiếu `tkinter`. Mọi kiểu chữ trong `trang.py` đều có màu. |
 | `chung_chi.py` | `kiem_chung(rows, w)` trả `True` khi và chỉ khi Xᵀ(Xw − y) = 0 chính xác. Nếu `w` sai số phần tử, hàm báo `AssertionError`. `du_hang_cot(rows)` kiểm tra các cột của X, kể cả cột 1 ứng với hệ số chặn, có độc lập tuyến tính hay không. Nghiệm tối ưu là duy nhất khi và chỉ khi X đủ hạng cột. |
 | `sinh_smt2.py` | `sinh_smt2(rows, w)` sinh câu hỏi về tính tối ưu duy nhất. `chay_z3(tep, giay=60)` trả câu trả lời và phiên bản Z3. |
-| `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
+| `sinh_lean.py` | `sinh_lean(rows, w)` sinh văn bản chứng minh tính tối ưu duy nhất. `chay_lean(tep, giay=300)` trả kết luận, phiên bản và đầu ra của Lean. |
 | `doi_nist.py` | Kiểm SHA-256 và chuyển đổi từng bộ độc lập. Pytest kiểm tra bằng dữ liệu tự tạo và đối chiếu với NIST khi có CSV. |
 | `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py` | Chạy ba ví dụ trước các CSV trong `du_lieu/` khi không có tham số. |
 | `kiem_tra.py` | các hàm `test_…` dùng `assert`; Pytest phải tìm thấy ít nhất một hàm và mọi test đều đạt |
@@ -288,7 +310,7 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `z3/toi_uu.smt2` | bài toán Z3 cho ví dụ 4 điểm |
 | `lean/ToiUu.lean` | chứng minh Lean cho ví dụ 4 điểm |
 
-`du_lieu/NGUON.md` không được chấm. CI **chưa biên dịch** file Lean vì cần Mathlib (vài GB), nên chỉ kiểm nội dung; muốn chắc chắn thì chạy Lean trên máy.
+`du_lieu/NGUON.md` không được chấm. CI **Chấm từng file** kiểm nội dung file Lean. CI **Lean 4 kiểm chứng minh** biên dịch ví dụ 4 điểm và chạy `test_lean.py` trên Linux, Windows và macOS.
 
 ## Bản tham khảo đã có: `rational_regression/`
 
