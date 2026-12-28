@@ -6,7 +6,6 @@ import unittest
 from datetime import date
 from fractions import Fraction as F
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from hoi_quy_chinh_xac import sinh_lean as lean
 from hoi_quy_chinh_xac.doi_chieu_float import hoi_quy_float, vi_du_bac_ba
@@ -84,13 +83,12 @@ def test_lean_thieu_hang_cot():
 def test_lean_kiem_ma_thoat_va_tien_de_cua_tung_dinh_ly(monkeypatch):
     a = "'toi_uu' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
     b = "'duy_nhat' depends on axioms: [propext, Classical.choice, Quot.sound]\n"
-    tep = Path("thu muc") / "Thu.lean"
 
-    def chay(lenh, *, cwd, timeout, stdout, stderr, encoding):
+    def chay(lenh, *, cwd, timeout, stdout, stderr, encoding, input):
         assert cwd == THU_MUC and timeout == 17 and encoding == "utf-8"
         assert stdout == subprocess.PIPE and stderr == subprocess.STDOUT
-        kq = next(hai_lenh)
-        assert lenh == kq.args
+        kq, dau_vao = next(hai_lenh)
+        assert lenh == kq.args and input == dau_vao
         return kq
 
     monkeypatch.setattr(lean.subprocess, "run", chay)
@@ -108,10 +106,10 @@ def test_lean_kiem_ma_thoat_va_tien_de_cua_tung_dinh_ly(monkeypatch):
         (0, a.replace("Quot.sound", "Quot.soundGia") + b, "không đạt"),
     ):
         hai_lenh = iter((
-            subprocess.CompletedProcess(["lean", "--version"], 0, "Lean (version 4.37.1, x86_64)\n"),
-            subprocess.CompletedProcess(["lean", str(tep.resolve())], ma, dau_ra),
+            (subprocess.CompletedProcess(["lean", "--version"], 0, "Lean (version 4.37.1, x86_64)\n"), ""),
+            (subprocess.CompletedProcess(["lean", "--stdin"], ma, dau_ra), "chứng minh"),
         ))
-        assert lean.chay_lean(tep, giay=17) == (ket_luan, "4.37.1", dau_ra)
+        assert lean.chay_lean("chứng minh", giay=17) == (ket_luan, "4.37.1", dau_ra)
 
 
 def test_lean_bao_cao_khop_file_va_toolchain(tmp_path):
@@ -133,7 +131,7 @@ def test_lean_chua_kiem_giu_nguyen_bao_cao(tmp_path, monkeypatch, capsys):
     cu = tmp_path / "ket_qua.txt"
     cu.write_bytes(b"bao cao cu\r\n")
 
-    def khong_chay_duoc(tep):
+    def khong_chay_duoc(noi_dung):
         raise loi
 
     monkeypatch.setattr(lean, "chay_lean", khong_chay_duoc)
@@ -144,9 +142,18 @@ def test_lean_chua_kiem_giu_nguyen_bao_cao(tmp_path, monkeypatch, capsys):
         assert (tmp_path / "ToiUu.lean").read_bytes() == _mau().encode("utf-8")
 
 
+def test_lean_khong_khoi_dong_duoc_thi_chua_kiem(tmp_path, monkeypatch, capsys):
+    """Có elan nhưng chưa tải được Lean: chưa kiểm gì cả, nên không được ghi đè báo cáo cũ thành không đạt."""
+    monkeypatch.setattr(lean, "THU_MUC_LEAN", tmp_path)
+    (tmp_path / "ket_qua.txt").write_bytes(b"bao cao cu\r\n")
+    monkeypatch.setattr(lean.subprocess, "run", lambda lenh, **_: subprocess.CompletedProcess(lenh, 1, "error: could not download\n"))
+    assert lean.main() == 1 and "chưa kiểm vì" in capsys.readouterr().out
+    assert (tmp_path / "ket_qua.txt").read_bytes() == b"bao cao cu\r\n"
+
+
 def test_lean_khong_dat_ghi_dung_ket_luan(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(lean, "THU_MUC_LEAN", tmp_path)
-    monkeypatch.setattr(lean, "chay_lean", lambda tep: ("không đạt", "4.37.1", "lỗi chứng minh\n"))
+    monkeypatch.setattr(lean, "chay_lean", lambda noi_dung: ("không đạt", "4.37.1", "lỗi chứng minh\n"))
     assert lean.main() == 1
     bao_cao = (tmp_path / "ket_qua.txt").read_bytes()
     assert b"\r" not in bao_cao and bao_cao.count(b"\n") == 5
@@ -157,14 +164,10 @@ def test_lean_khong_dat_ghi_dung_ket_luan(tmp_path, monkeypatch, capsys):
 # ---------- Kiểm chứng minh với Lean thật ----------
 
 def _kiem_bang_lean(van_ban, mong_doi):
-    # Xóa file ngay sau khi chạy, kể cả khi chứng minh có chứa số liệu NIST.
-    with TemporaryDirectory() as thu_muc:
-        tep = Path(thu_muc) / "Thu.lean"
-        tep.write_text(van_ban, encoding="utf-8", newline="\n")
-        try:
-            ket_luan, phien_ban, dau_ra = lean.chay_lean(tep)
-        except FileNotFoundError:
-            raise unittest.SkipTest("Không có chương trình lean trong PATH") from None
+    try:
+        ket_luan, phien_ban, dau_ra = lean.chay_lean(van_ban)
+    except FileNotFoundError:
+        raise unittest.SkipTest("Không có chương trình lean trong PATH") from None
     assert phien_ban == _phien_ban()
     assert ket_luan == mong_doi, dau_ra
     return dau_ra

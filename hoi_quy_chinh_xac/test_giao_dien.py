@@ -5,11 +5,13 @@ Riêng test cuối mở cửa sổ thật khi máy có màn hình. CI chạy nó
 """
 import ctypes
 import sys
+import threading
+import time
 import types
 import unittest
 from collections import namedtuple
 
-from hoi_quy_chinh_xac import giao_dien
+from hoi_quy_chinh_xac import giao_dien, trang
 from hoi_quy_chinh_xac.trang import KIEU, Phien, vi_du_co_san
 
 
@@ -540,6 +542,82 @@ def test_may_cu_khong_doi_duoc_mau_tieu_de_van_mo_duoc(monkeypatch):
     assert all(mo(he=he).goc.mo for he in ("aqua", "win32", "x11"))
 
 
+# ---------- Z3 và Lean chạy nền ----------
+
+def z3_cho_lenh(monkeypatch):
+    """Z3 giả chỉ trả lời khi được mở khoá, kèm đồng hồ chỉnh tay được."""
+    mo_khoa, gio = threading.Event(), [100.0]
+    monkeypatch.setattr(trang, "chay_z3", lambda noi_dung, giay: mo_khoa.wait(20) and ("unsat", "Z3 version 9.9.9"))
+    monkeypatch.setattr(trang.time, "monotonic", lambda: gio[0])
+    return mo_khoa, gio
+
+
+def cho_z3(cs):
+    for _ in range(2000):
+        cs.phien.dang_chay() and threading.Event().wait(0.01)
+    assert not cs.phien.dang_chay()
+
+
+def test_dang_chay_thi_tu_ve_lai_toi_khi_xong(monkeypatch):
+    mo_khoa, gio = z3_cho_lenh(monkeypatch)
+    cs = mo()
+    go(cs, "z3")
+    bam(cs, "<Return>")
+    assert "đang chạy, 0 giây" in cs.man.chu() and "Nguyên văn đưa cho Z3" in cs.man.chu()
+    lan_viet = []
+    viet = cs._viet
+    monkeypatch.setattr(cs, "_viet", lambda vung, trang: lan_viet.append(vung) or viet(vung, trang))
+    chay_hen(cs)
+    assert lan_viet == [] and len(cs.goc.hen) == 1, "chữ chưa đổi mà vẽ lại thì mất phần người xem đang bôi đen"
+    gio[0] += 1
+    chay_hen(cs)
+    assert "đang chạy, 1 giây" in cs.man.chu()
+    bam(cs, "<Key>", "1")
+    lan_viet.clear()
+    gio[0] += 1
+    chay_hen(cs)
+    assert lan_viet == [], "trang trước và sau không có câu nào của Z3 nên không vẽ lại"
+    bam(cs, "<Key>", "3")
+    mo_khoa.set()
+    cho_z3(cs)
+    chay_hen(cs)
+    assert "unsat, bản 9.9.9, vừa chạy hết 2.0 giây" in cs.man.chu()
+    assert cs.goc.hen == [], "xong rồi thì thôi không hẹn nữa"
+
+
+def test_xong_ngay_luc_dang_ve_thi_khong_bi_bo_sot(monkeypatch):
+    """Trang vẽ ra còn ghi đang chạy thì phải ngó lại thêm một lần, dù lúc vẽ xong Z3 đã trả lời."""
+    mo_khoa, _ = z3_cho_lenh(monkeypatch)
+    cs = mo()
+    ve = cs.phien.ve
+
+    def ve_roi_xong(cot):
+        noi_dung = ve(cot)
+        mo_khoa.set()
+        cho_z3(cs)
+        return noi_dung
+
+    monkeypatch.setattr(cs.phien, "ve", ve_roi_xong)
+    go(cs, "z3")
+    bam(cs, "<Return>")
+    assert "đang chạy" in cs.man.chu()
+    chay_hen(cs)
+    assert "unsat, bản 9.9.9" in cs.man.chu() and "đang chạy" not in cs.man.chu()
+
+
+def test_bam_nhieu_phim_luc_dang_chay_chi_giu_mot_lan_hen(monkeypatch):
+    mo_khoa, _ = z3_cho_lenh(monkeypatch)
+    cs = mo()
+    go(cs, "z3")
+    bam(cs, "<Return>")
+    for phim in "121":
+        bam(cs, "<Key>", phim)
+    chay_hen(cs)
+    assert len(cs.goc.hen) == 1, "mỗi lần bấm phím lại thêm một vòng hẹn thì cửa sổ chậm dần"
+    mo_khoa.set()
+    cho_z3(cs)
+
+
 # ---------- File và đóng mở ----------
 
 def test_lenh_mo_hien_hop_thoai_chon_file(tmp_path):
@@ -641,5 +719,11 @@ def test_cua_so_that_nhan_du_cac_phim(monkeypatch):
     goc.update()
     bam("Key-1")
     assert "133784093447/37700" in tren_man_hinh()
+    bam("Key-z", "Key-3", "Return")
+    het_gio = time.monotonic() + 40
+    while "đang chạy" in tren_man_hinh() and time.monotonic() < het_gio:
+        goc.update()
+        time.sleep(0.01)
+    assert "vừa chạy hết" in tren_man_hinh() or "máy này chưa cài Z3" in tren_man_hinh()
     bam("Key-t", "Key-h", "Key-o", "Key-a", "Key-t", "Return")
     assert phien.xong is True and loi == []

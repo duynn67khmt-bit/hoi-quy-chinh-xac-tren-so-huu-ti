@@ -10,3 +10,4 @@ anh
 # Số liệu NIST không được phát hành lại, kể cả trong ảnh Docker (xem du_lieu/NGUON.md)
 hoi_quy_chinh_xac/du_lieu/goc
 hoi_quy_chinh_xac/du_lieu/*.csv
+hoi_quy_chinh_xac/chung_minh/*

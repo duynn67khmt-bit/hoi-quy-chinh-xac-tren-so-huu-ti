@@ -2,7 +2,12 @@
 import hashlib
 import random
 import re
+import subprocess
+import threading
+import time
+import unittest
 from fractions import Fraction as F
+from pathlib import Path
 
 from hoi_quy_chinh_xac import trang as tr
 from hoi_quy_chinh_xac.chung_chi import kiem_chung
@@ -148,7 +153,7 @@ def test_moi_trang_vua_cua_so_va_chi_dung_kieu_da_khai_bao():
         bo = phien.cac_bo[vi_tri]
         for rong in (80, 100, 140):
             cac_trang = [
-                tr.trang_truoc_sau(bo, rong), tr.trang_chung_minh(bo, rong), tr.trang_giup(rong), tr.trang_may_kiem(0, rong), tr.trang_may_kiem(1, rong),
+                tr.trang_truoc_sau(bo, rong), tr.trang_chung_minh(bo, rong), tr.trang_giup(rong), tr.trang_may_kiem(bo, 0, rong), tr.trang_may_kiem(bo, 1, rong),
                 tr.trang_thu(bo, [F(1)] * len(bo.sau.w), rong),
                 *(tr.trang_tung_buoc(bo, k, rong) for k in range(len(bo.cac_buoc))),
             ]
@@ -158,37 +163,206 @@ def test_moi_trang_vua_cua_so_va_chi_dung_kieu_da_khai_bao():
                 assert not any(k in tr.chu(trang) for k in "⎡⎢⎣⎤⎥⎦‖✓✗"), "Consolas không có ký tự này"
 
 
-# ---------- kết quả máy kiểm ----------
+# ---------- máy kiểm ----------
 
-def test_chi_nhan_ket_qua_may_kiem_khi_ma_con_khop(tmp_path):
-    tep, luu = tmp_path / "toi_uu.smt2", tmp_path / "ket_qua.txt"
-    assert tr.may_kiem(tep, luu) == ("chưa kiểm", "mo")
-    tep.write_bytes(b"(check-sat)\n")
-    ma = hashlib.sha256(b"(check-sat)\n").hexdigest()
-    luu.write_text(f"File: toi_uu.smt2\nSHA-256: {ma}\nZ3: 4.13.3 - 64 bit\nNgày chạy: 2026-12-28\nTrả lời: unsat\n", encoding="utf-8")
-    assert tr.may_kiem(tep, luu) == ("unsat, bản 4.13.3 - 64 bit, chạy ngày 2026-12-28", "dung")
-    tep.write_bytes(b"(check-sat)\r\n")
-    assert tr.may_kiem(tep, luu)[1] == "dung", "Git trên Windows đổi LF thành CRLF, mã vẫn phải khớp"
-    tep.write_bytes(b"(check-sat) \n")
-    assert tr.may_kiem(tep, luu) == ("chưa kiểm, file đã đổi so với lần chạy đã lưu", "mo")
-    luu.write_text("hỏng", encoding="utf-8")
-    assert tr.may_kiem(tep, luu)[1] == "mo"
-
-
-def ghi_chung_minh(thu_muc, ten, noi_dung, dong_ket_qua):
+def luu(tmp_path, monkeypatch, so, tra_loi, van_ban):
+    """Ghi một kết quả đã lưu vào thư mục tạm, đúng dạng mà sinh_smt2 và sinh_lean ghi ra."""
+    monkeypatch.setattr(tr, "THU_MUC", str(tmp_path))
+    thu_muc = tmp_path / tr.MAY_KIEM[so].lenh
     thu_muc.mkdir(exist_ok=True)
-    (thu_muc / ten).write_text(noi_dung, encoding="utf-8")
-    ma = hashlib.sha256(noi_dung.encode("utf-8")).hexdigest()
-    (thu_muc / "ket_qua.txt").write_text("\n".join([f"File: {ten}", f"SHA-256: {ma}", *dong_ket_qua, ""]), encoding="utf-8")
+    ma = hashlib.sha256(van_ban.encode("utf-8")).hexdigest()
+    dong = ["File: a", f"SHA-256: {ma}", "Bản: 1.2.3", "Ngày chạy: 2026-12-28", f"Trả lời: {tra_loi}", ""]
+    (thu_muc / "ket_qua.txt").write_text("\n".join(dong), encoding="utf-8")
 
 
-def test_cau_tra_loi_khac_mong_doi_thi_hien_mau_do(tmp_path):
+def cho_xong(phien):
+    """Chờ luồng chạy nền, tối đa 20 giây."""
+    for _ in range(2000):
+        phien.dang_chay() and time.sleep(0.01)
+    assert not phien.dang_chay()
+
+
+def may_gia(monkeypatch, z3=None, lean=None):
+    """Thay Z3 và Lean bằng hàm giả. Để None thì coi như máy chưa cài."""
+    def khong_co(*_, **__):
+        raise FileNotFoundError("không có chương trình này")
+
+    monkeypatch.setattr(tr, "chay_z3", z3 or khong_co)
+    monkeypatch.setattr(tr, "chay_lean", lean or khong_co)
+
+
+def test_chi_nhan_ket_qua_da_luu_khi_ma_con_khop(tmp_path, monkeypatch):
+    bo = bon_diem()
+    monkeypatch.setattr(tr, "THU_MUC", str(tmp_path))
+    assert tr.trang_thai(bo, 0) == ("chưa kiểm, gõ z3 để chạy", "mo")
+    luu(tmp_path, monkeypatch, 0, "unsat", bo.smt2)
+    assert tr.trang_thai(bo, 0) == ("unsat, bản 1.2.3, chạy ngày 2026-12-28", "dung")
+    luu(tmp_path, monkeypatch, 0, "unsat", bo.smt2 + " ")
+    assert tr.trang_thai(bo, 0) == ("chưa kiểm, gõ z3 để chạy", "mo"), "file đã đổi thì kết quả cũ hết giá trị"
+    (tmp_path / "z3" / "ket_qua.txt").write_text("hỏng", encoding="utf-8")
+    assert tr.trang_thai(bo, 0)[1] == "mo"
+
+
+def test_ket_qua_da_luu_chi_dung_cho_dung_bo_do(tmp_path, monkeypatch):
+    bo = bon_diem()
+    luu(tmp_path, monkeypatch, 1, "biên dịch xong, không có sorryAx", bo.lean)
+    assert tr.trang_thai(bo, 1)[1] == "dung"
+    assert tr.trang_thai(tr.vi_du_co_san()[1], 1) == ("chưa kiểm, gõ lean để chạy", "mo")
+
+
+def test_ket_qua_trong_repo_dung_duoc_cho_vi_du_4_diem():
+    for so, dau in enumerate(("unsat, bản 4.13.3", "biên dịch xong, không có sorryAx, bản 4.37.1")):
+        chu, kieu = tr.trang_thai(tr.vi_du_co_san()[0], so)
+        assert chu.startswith(dau) and kieu == "dung"
+
+
+def test_cau_tra_loi_khac_mong_doi_thi_hien_mau_do(tmp_path, monkeypatch):
     """Z3 trả sat nghĩa là có nghiệm tốt hơn, không được hiện màu xanh như unsat."""
-    for thu_muc, ten, dung, sai in (("z3", "toi_uu.smt2", "unsat", "sat"), ("lean", "ToiUu.lean", "biên dịch xong, không có sorryAx", "không đạt")):
+    bo = bon_diem()
+    for so, dung, sai in ((0, "unsat", "sat"), (1, "biên dịch xong, không có sorryAx", "không đạt")):
         for tra_loi, kieu in ((dung, "dung"), (sai, "sai"), ("unknown", "sai")):
-            ghi_chung_minh(tmp_path / thu_muc, ten, "x\n", ["Bản: 1", "Ngày chạy: 2026-12-28", f"Trả lời: {tra_loi}"])
-            chu, mau = tr.may_kiem(tmp_path / thu_muc / ten, tmp_path / thu_muc / "ket_qua.txt")
+            luu(tmp_path, monkeypatch, so, tra_loi, [bo.smt2, bo.lean][so])
+            chu, mau = tr.trang_thai(bo, so)
             assert chu.startswith(tra_loi) and mau == kieu, tra_loi
+
+
+def test_lenh_z3_chay_cho_dung_bo_dang_xem(monkeypatch):
+    nhan = []
+
+    def z3(noi_dung, giay):
+        nhan.append((noi_dung, giay))
+        return "unsat", "Z3 version 9.9.9 - 64 bit"
+
+    may_gia(monkeypatch, z3=z3)
+    p = tr.Phien(tr.vi_du_co_san())
+    p.doi_bo(1)
+    p.lenh("z3")
+    cho_xong(p)
+    assert p.trang == 6 and nhan == [(p.bo.smt2, tr.MAY_KIEM[0].giay)]
+    chu = tr.chu(p.ve(100))
+    assert "unsat, bản 9.9.9 - 64 bit, vừa chạy hết 0.0 giây" in chu and "(check-sat)" in chu
+    assert "SHA-256 " + hashlib.sha256(p.bo.smt2.encode("utf-8")).hexdigest() in chu
+    p.lenh("")
+    assert p.trang == 3 and "vừa chạy" in tr.chu(p.ve(100))
+    p.doi_bo(1)
+    assert "vừa chạy" not in tr.chu(p.ve(100)), "kết quả của bộ này không được hiện ở bộ khác"
+
+
+def test_lenh_lean_chay_cho_dung_bo_dang_xem(monkeypatch):
+    nhan = []
+
+    def lean(noi_dung, giay):
+        nhan.append(noi_dung)
+        return "biên dịch xong, không có sorryAx", "9.9.9", "nguyên văn"
+
+    may_gia(monkeypatch, lean=lean)
+    p = tr.Phien(tr.vi_du_co_san())
+    p.lenh("Lean")
+    cho_xong(p)
+    chu = tr.chu(p.ve(100))
+    assert p.trang == 7 and nhan == [p.bo.lean] and "theorem toi_uu" in chu
+    assert "biên dịch xong, không có sorryAx, bản 9.9.9, vừa chạy hết 0.0 giây" in chu
+
+
+def test_trang_chung_minh_ghi_rieng_tung_may(monkeypatch):
+    may_gia(monkeypatch, z3=lambda *_: ("unsat", "Z3 version 1.1"), lean=lambda *_: ("không đạt", "2.2", ""))
+    p = tr.Phien(tr.vi_du_co_san()[1:2])
+    for lenh in ("z3", "lean", "3"):
+        p.lenh(lenh)
+        cho_xong(p)
+    dong = [d.split() for d in tr.chu(p.ve(100)).splitlines()]
+    assert ["z3", "unsat,", "bản", "1.1,"] in [d[:4] for d in dong]
+    assert ["lean", "không", "đạt,", "bản", "2.2,"] in [d[:5] for d in dong]
+    assert p.cau_tu_doi() == [tr.trang_thai(p.bo, 0), tr.trang_thai(p.bo, 1)], "trang này phải theo dõi cả hai máy"
+
+
+def test_dang_chay_thi_hien_so_giay_va_khong_chay_chong(monkeypatch):
+    mo_khoa, lan = threading.Event(), []
+
+    def z3(noi_dung, giay):
+        lan.append(1)
+        mo_khoa.wait(10)
+        return "unsat", "Z3 version 1"
+
+    may_gia(monkeypatch, z3=z3)
+    p = tr.Phien([bon_diem()])
+    p.lenh("z3")
+    p.lenh("z3")
+    assert p.dang_chay() and "đang chạy, 0 giây" in tr.chu(p.ve(100))
+    mo_khoa.set()
+    cho_xong(p)
+    assert len(lan) == 1 and "unsat" in tr.chu(p.ve(100))
+    p.lenh("z3")
+    cho_xong(p)
+    assert len(lan) == 2, "xong rồi mà gõ lại thì phải chạy lại"
+
+
+def test_khong_chay_duoc_thi_noi_ro_vi_sao(monkeypatch):
+    def loi_nay(loi):
+        def chay(noi_dung, giay):
+            raise loi
+        return chay
+
+    p = tr.Phien(tr.vi_du_co_san()[1:2])
+    for loi, cau in (
+        (FileNotFoundError("z3"), "chưa kiểm, máy này chưa cài Z3"),
+        (subprocess.TimeoutExpired("z3", 30), "chưa kiểm, Z3 chạy quá 30 giây"),
+        (subprocess.CalledProcessError(1, "z3"), "chưa kiểm, Z3 báo lỗi"),
+        (UnicodeDecodeError("utf-8", b"x", 0, 1, "hỏng"), "chưa kiểm, Z3 báo lỗi"),
+    ):
+        may_gia(monkeypatch, z3=loi_nay(loi))
+        p.lenh("z3")
+        cho_xong(p)
+        assert cau in tr.chu(p.ve(100))
+        assert "đã lưu" not in tr.chu(p.ve(100)), "bộ này không có kết quả nào được lưu"
+        assert "chưa kiểm" in tr.chu(tr.trang_chung_minh(p.bo, 100))
+
+
+def test_may_thieu_cong_cu_thi_dung_ket_qua_da_luu(monkeypatch):
+    may_gia(monkeypatch)
+    p = tr.Phien(tr.vi_du_co_san())
+    p.lenh("z3")
+    cho_xong(p)
+    chu = tr.chu(p.ve(100))
+    assert "unsat, bản 4.13.3" in chu and "chạy ngày" in chu and "máy này chưa cài Z3" in chu
+    ma = (Path(tr.THU_MUC) / "z3" / "ket_qua.txt").read_text(encoding="utf-8").splitlines()[1]
+    assert ma.replace(":", "") in chu, "mã trên trang phải trùng mã trong ket_qua.txt"
+
+
+def test_so_qua_dai_khong_lam_hong_trang(monkeypatch):
+    """Python không in số nguyên dài hơn vài nghìn chữ số, nên có bộ không viết ra file được."""
+    may_gia(monkeypatch)
+    bo = tr.Bo("số dài", [[F(0), F(1, 10**5000)], [F(1), F(2)], [F(2), F(3)]])
+    p = tr.Phien([bo])
+    for lenh in ("3", "z3", "lean"):
+        p.lenh(lenh)
+        cho_xong(p)
+        assert "chưa kiểm" in tr.chu(p.ve(100)) and "SHA-256" not in tr.chu(p.ve(100))
+    assert "chưa kiểm, bộ này có số quá dài" in tr.chu(p.ve(100)), "chưa đưa gì cho Lean thì không được đổ lỗi cho Lean"
+
+
+def _that(lenh, thieu):
+    """Chạy thật cả ba ví dụ có sẵn qua lệnh của giao diện."""
+    p = tr.Phien(tr.vi_du_co_san())
+    for _ in p.cac_bo:
+        p.lenh(lenh)
+        cho_xong(p)
+        chu = tr.chu(p.ve(100))
+        thieu in chu and bo_qua(thieu)
+        assert "vừa chạy hết" in chu and tr.trang_thai(p.bo, p.trang - 6)[1] == "dung", chu[:400]
+        p.doi_bo(1)
+
+
+def bo_qua(ly_do):
+    raise unittest.SkipTest(ly_do)
+
+
+def test_lenh_z3_that():
+    _that("z3", "máy này chưa cài Z3")
+
+
+def test_lenh_lean_that():
+    _that("lean", "máy này chưa cài Lean")
 
 
 def test_trang_giup_ghi_dung_phim_cua_tung_may(monkeypatch):
@@ -196,22 +370,6 @@ def test_trang_giup_ghi_dung_phim_cua_tung_may(monkeypatch):
         monkeypatch.setattr(tr, "MAC", mac)
         chu = tr.chu(tr.trang_giup(100))
         assert all(p in chu for p in phim) and khong not in chu
-
-
-def test_trang_z3_va_lean_dan_nguyen_van_file_kem_ket_qua(tmp_path, monkeypatch):
-    monkeypatch.setattr(tr, "THU_MUC", str(tmp_path))
-    p = tr.Phien([bon_diem()])
-    p.lenh("z3")
-    assert p.trang == 6 and "chưa có nội dung" in tr.chu(p.ve(100)) and "chưa kiểm" in tr.chu(p.ve(100))
-    ghi_chung_minh(tmp_path / "z3", "toi_uu.smt2", "(set-logic QF_NRA)\n(check-sat)\n", ["Z3: 4.13.3 - 64 bit", "Ngày chạy: 2026-12-28", "Trả lời: unsat"])
-    ghi_chung_minh(tmp_path / "lean", "ToiUu.lean", "theorem toi_uu : 1 = 1 := rfl\n", ["Lean: 4.20.0", "Ngày chạy: 2027-01-02", "Trả lời: biên dịch xong, không có sorryAx"])
-    z3 = tr.chu(p.ve(100))
-    assert "(set-logic QF_NRA)\n" in z3 and "(check-sat)" in z3 and "unsat, bản 4.13.3 - 64 bit, chạy ngày 2026-12-28" in z3
-    p.lenh("Lean")
-    assert p.trang == 7 and "theorem toi_uu" in tr.chu(p.ve(100)) and "không có sorryAx" in tr.chu(p.ve(100))
-    p.lenh("")
-    chung_minh = tr.chu(p.ve(100))
-    assert p.trang == 3 and "unsat" in chung_minh and "chưa kiểm" not in chung_minh
 
 
 # ---------- lệnh ----------

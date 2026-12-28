@@ -233,19 +233,20 @@ def _tien_de_hop_le(noi_dung):
     )
 
 
-def chay_lean(tep, giay=300):
-    """Trả kết luận, phiên bản và toàn bộ đầu ra của lần kiểm chứng minh."""
-    def chay(tham_so):
-        # Elan tìm lean-toolchain từ thư mục làm việc, kể cả khi tep ở nơi khác.
+def chay_lean(noi_dung, giay=300):
+    """Đưa chứng minh cho Lean. Trả kết luận, phiên bản và toàn bộ đầu ra."""
+    def chay(tham_so, dau_vao=""):
+        # Elan tìm lean-toolchain từ thư mục làm việc.
         return subprocess.run(
-            ["lean", tham_so], cwd=THU_MUC_LEAN, timeout=giay,
+            ["lean", tham_so], input=dau_vao, cwd=THU_MUC_LEAN, timeout=giay,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
         )
 
     ban = chay("--version")
+    ban.check_returncode()   # chính Lean chưa chạy được, ví dụ elan chưa tải xong, thì chưa kiểm được gì
     phien_ban = next(iter(re.findall(r"\bversion ([\d.]+)", ban.stdout)), "không rõ")
-    kq = chay(str(Path(tep).resolve()))
-    dat = ban.returncode == 0 and kq.returncode == 0 and _tien_de_hop_le(kq.stdout)
+    kq = chay("--stdin", noi_dung)
+    dat = kq.returncode == 0 and _tien_de_hop_le(kq.stdout)
     return ("không đạt", DAT)[dat], phien_ban, kq.stdout
 
 
@@ -256,12 +257,15 @@ def main():
     tep = THU_MUC_LEAN / "ToiUu.lean"
     tep.write_text(sinh_lean(BON_DIEM, hoi_quy(BON_DIEM)), encoding="utf-8", newline="\n")
     try:
-        ket_luan, phien_ban, noi_dung = chay_lean(tep)
+        ket_luan, phien_ban, dau_ra = chay_lean(tep.read_text(encoding="utf-8"))
     except FileNotFoundError:
         print("chưa kiểm vì không tìm thấy chương trình lean trong PATH.")
         return 1
     except subprocess.TimeoutExpired:
         print("chưa kiểm vì Lean quá giờ.")
+        return 1
+    except subprocess.CalledProcessError as loi:
+        print("chưa kiểm vì không khởi động được Lean.", loi.stdout)
         return 1
 
     ngay = datetime.now(timezone(timedelta(hours=7))).date()
@@ -274,7 +278,7 @@ def main():
     )
     (THU_MUC_LEAN / "ket_qua.txt").write_text(bao_cao, encoding="utf-8", newline="\n")
     print(bao_cao, end="")
-    ket_luan != DAT and print(noi_dung, end="", file=sys.stderr)
+    ket_luan != DAT and print(dau_ra, end="", file=sys.stderr)
     return int(ket_luan != DAT)
 
 
