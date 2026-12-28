@@ -498,6 +498,31 @@ def test_doi_chieu_csv_tiep_tuc_sau_tep_hong(tmp_path, monkeypatch):
         assert "Độ lệch SSE" in kq.stdout
 
 
+def test_m6_chay_ba_tep_loi_roi_tep_tot(tmp_path, monkeypatch, capsys):
+    rong = tmp_path / "chi_tieu_de.csv"
+    hong = tmp_path / "thieu_ngoac.csv"
+    thieu = tmp_path / "khong_ton_tai.csv"
+    tot = tmp_path / "bon_diem.csv"
+    rong.write_text("x,y\n", encoding="utf-8")
+    hong.write_text('x,y\n0,"1\n', encoding="utf-8")
+    tot.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["m6", str(rong), str(hong), str(thieu), str(tot)])
+    for ham in (dc.doi_chieu_float, ch.doi_chieu_chuan_hoa):
+        assert dc.chay(ham) == 1
+        out, err = capsys.readouterr()
+        assert all(tep.name in err for tep in (rong, hong, thieu))
+        assert tot.name not in err and "w0 = 9/10" in out
+    assert "z1 = (x1 − (0)) / (3)" in out
+
+
+def test_fsum_giu_don_vi_khi_triet_tieu_hai_cap_so_lon():
+    # Với float, sum() làm mất số 1 ở giữa dãy trên cả Python 3.11, 3.12 và 3.13.
+    day = [10**100, 10**50, 1, -10**100, -10**50]
+    assert hoi_quy_float([[x] for x in day]) == [0.2]
+    w = ve_thang_goc([0.0] + [1.0] * 5, list(map(float, day)), [1.0] * 5)
+    assert w == [-1.0] + [1.0] * 5
+
+
 def test_in_nghiem_sse_va_kiem_chung(capsys):
     dc.doi_chieu_float(BON_DIEM)
     bao_cao = capsys.readouterr().out
@@ -524,24 +549,32 @@ def test_bac_ba_theo_nam_lay_fraction_lam_moc(capsys):
     rows = dc.vi_du_bac_ba()
     assert [r[:3] for r in rows] == [[x, x**2, x**3] for x in range(2000, 2026)]
     w = hoi_quy(rows)
-    assert w[0] == 3548650 and kiem_chung(rows, w)
+    assert w == [
+        F(133784093447, 37700), F(-828323102899, 156078000),
+        F(8975281, 3393000), F(-22861, 52026000),
+    ]
+    assert kiem_chung(rows, w) is True
+    assert main.tong_binh_phuong_sai_so(rows, w) == F(36894913039, 1560780000)
     z, m, s = chuan_hoa(rows)
     assert ve_thang_goc(hoi_quy(z), m, s) == w
     tho = hoi_quy_float(rows)
     zf, mf, sf = chuan_hoa(rows, float)
     sau = ve_thang_goc(hoi_quy_float(zf), mf, sf)
-    assert round(tho[0]) == 2258631 and round(sau[0]) == 3549067
-    assert 0.36 < abs(tho[0] / w[0] - 1) < 0.37
-    assert 0.00011 < abs(sau[0] / w[0] - 1) < 0.00012
+    assert tho[0] == 2258630.592618644 and sau[0] == 3549066.949726185
+    for he_so, sse in ((tho, 23.70914), (sau, 23.63877)):
+        assert kiem_chung(rows, he_so) is False
+        sse_do = main.tong_binh_phuong_sai_so(rows, list(map(F, he_so)))
+        assert round(float(sse_do), 5) == sse
     ch.doi_chieu_chuan_hoa(rows)
     bao_cao = capsys.readouterr().out
     moc, ket_qua = bao_cao.split("float thô so với Fraction")
     truoc, sau_in = ket_qua.split("float sau chuẩn hóa so với Fraction")
-    assert "w0 = 3548650" in moc and "Fraction trùng tuyệt đối" in moc
-    assert "2258630." in truoc and "36.35240%" in truoc
-    assert "3549067." in sau_in and "0.01175760%" in sau_in
+    assert "w0 = 133784093447/37700" in moc and "Fraction trùng tuyệt đối" in moc
+    assert moc.count("SSE = 36894913039/1560780000") == 2
+    assert "2258630.592618644" in truoc and "36.35239%" in truoc
+    assert "3549066.949726185" in sau_in and "0.01175817%" in sau_in
     assert bao_cao.count("kiem_chung = False") == 2
-    assert "SSE ≈ 0.07037362" in truoc and "SSE ≈ 7.361785e-9" in sau_in
+    assert "SSE ≈ 23.7091395028767" in truoc and "SSE ≈ 23.6387659058235" in sau_in
 
 
 def test_tong_float_on_dinh_khi_cac_so_lon_triet_tieu():
@@ -584,6 +617,9 @@ def test_float_tran_khi_giai_he_huu_han():
 
 
 def test_bang_phan_so_dai_va_moc_bang_khong(capsys):
+    # Hệ số chặn tính từ 16 hàng của bộ Longley (NIST).
+    w0 = F(-267491149823516058141417862802546460750331, 76815417202508693645864603991495952)
+    assert dc.so_gon(w0) == "≈-3482258.63459582"
     # Hệ số chặn bằng 0 nên không có sai số tương đối cho w0.
     q = F(1, 10**400)
     ch.doi_chieu_chuan_hoa([[0, 0], [1, q]])
@@ -623,7 +659,7 @@ def test_m6_chon_vi_du_va_doc_csv_theo_thu_tu(tmp_path, monkeypatch, capsys):
     assert dc.chay(dc.doi_chieu_float) == 0
     out = capsys.readouterr().out
     assert "vi_du_4_diem.csv" in out and "bac_3_theo_nam.csv" in out and "x_lon.csv" in out
-    assert "w0 = 3548650" in out and "w0 = -8999999991/10" in out
+    assert "w0 = 133784093447/37700" in out and "w0 = -8999999991/10" in out
     assert "float thô không giải được" in out and max(map(len, out.splitlines())) <= 80
     thu_muc = tmp_path / "du_lieu"
     thu_muc.mkdir()
