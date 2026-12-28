@@ -28,8 +28,8 @@ test = ["pytest==9.1.1"]
 packages = ["hoi_quy_chinh_xac"]
 
 [tool.setuptools.package-data]
-# Đem theo dữ liệu trong du_lieu/, vì main.py đọc CSV ở đó.
-hoi_quy_chinh_xac = ["du_lieu/*.csv", "du_lieu/*.md"]
+# Kèm dữ liệu cho main.py cùng bài toán và kết quả Z3 của ví dụ 4 điểm.
+hoi_quy_chinh_xac = ["du_lieu/*.csv", "du_lieu/*.md", "z3/*"]
 
 [tool.pytest.ini_options]
 # Nơi Pytest tìm test, và tên file nào được coi là file test.

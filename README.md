@@ -5,11 +5,11 @@ Dự án bài tập lớn của (Ng Duy, Hữu Phước, Phúc Thiện)
 
 Lõi hồi quy bình phương tối thiểu tính **chính xác tuyệt đối** bằng số hữu tỉ (`fractions.Fraction`).
 Hai chương trình M6 chạy thêm phép hồi quy bằng `float` để đo sai số làm tròn.
-Chỉ dùng thư viện chuẩn Python 3, không gọi API nào. Riêng việc chạy test cần thêm Pytest.
+Mã Python chỉ dùng thư viện chuẩn, không gọi API. Chạy test cần Pytest. Phần M8 gọi chương trình Z3 qua dòng lệnh.
 
 The core computes least-squares regression exactly with rational numbers. The M6 experiments
 also fit a floating-point model for comparison. The project uses only the Python 3 standard library
-(running the tests also needs Pytest).
+(tests require Pytest). M8 uses the Z3 command-line executable.
 
 ## Cài đặt và chạy
 
@@ -81,6 +81,44 @@ Với mỗi cột đầu vào, đặt `aⱼ = min(xⱼ)` và `sⱼ = max(xⱼ) �
 
 Chương trình bỏ qua bộ thiếu hạng vì nghiệm không duy nhất. Nếu riêng phép giải `float` thất bại, chương trình báo nguyên nhân và tiếp tục. CSV hỏng hoặc nghiệm `Fraction` sai sau quy đổi khiến chương trình trả mã 1 sau khi xử lý các file còn lại.
 
+### M8 – Kiểm tra tính tối ưu duy nhất bằng Z3
+
+Với nghiệm đề xuất `w`, chương trình hỏi Z3 **có bộ hệ số thực `v ≠ w` nào thỏa `SSE(v) ≤ SSE(w)` không?** Z3 tính cả hai tổng bình phương sai số từ các hàng dữ liệu trong file SMT-LIB.
+
+| Trả lời | Kết luận |
+|---|---|
+| `unsat` | Không có `v` như vậy. `w` là nghiệm tối ưu duy nhất. |
+| `sat` | Có `v` khác cho SSE nhỏ hơn hoặc bằng. Có thể `w` chưa tối ưu, hoặc có nhiều nghiệm cùng đạt mức tối thiểu. |
+| `unknown` | Z3 chưa kết luận được. |
+
+#### Cài Z3
+
+Trên Ubuntu, cài bằng trình quản lý gói.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y z3
+```
+
+Trên Windows, tải bản ZIP cho Windows phù hợp với máy từ [Z3 4.13.3](https://github.com/Z3Prover/z3/releases/tag/z3-4.13.3). Giải nén, thêm thư mục `bin` chứa `z3.exe` vào biến môi trường `Path`, rồi mở lại PowerShell. Không cần cài gói Z3 của Python.
+
+#### Chạy ví dụ 4 điểm
+
+Từ thư mục gốc, chạy các lệnh sau. Trên Windows dùng `python` thay cho `python3`.
+
+```bash
+z3 -version
+python3 -m hoi_quy_chinh_xac.sinh_smt2
+z3 hoi_quy_chinh_xac/z3/toi_uu.smt2
+python3 -m pytest -v -k "test_z3_ or test_smt2_"
+```
+
+Lệnh thứ hai sinh `hoi_quy_chinh_xac/z3/toi_uu.smt2` cho `w = [9/10, 9/10]`, chạy Z3 và ghi `ket_qua.txt` cùng thư mục. Báo cáo ghi tên file, SHA-256 sau khi đổi CRLF thành LF, phiên bản Z3, ngày chạy theo giờ Việt Nam và câu trả lời. Lệnh thứ ba kiểm tra lại trực tiếp file vừa sinh. Kết quả của ví dụ là `unsat`.
+
+Mô-đun chỉ trả mã 0 khi nhận `unsat`. Khi thiếu Z3 hoặc quá 60 giây, chương trình báo “chưa kiểm”, trả mã 1 và giữ nguyên báo cáo cũ. Khi thiếu Z3, Pytest bỏ qua các test gọi Z3 thật, vẫn kiểm tra phần sinh văn bản và xử lý báo cáo.
+
+Với dữ liệu khác, `sinh_smt2(rows, w)` trả văn bản SMT-LIB. Mỗi hệ số được đổi bằng `Fraction(x)`, nên hệ số `float` giữ nguyên giá trị nhị phân. Sau khi lưu văn bản vào file, gọi `chay_z3(tep, giay=60)` để nhận cặp `(câu trả lời, phiên bản)`. Cả hai hàm nằm trong `hoi_quy_chinh_xac.sinh_smt2`.
+
 ### M10 – Đối chiếu với kết quả NIST
 
 Chạy các lệnh sau ở thư mục gốc sau khi cài thư viện. Cách tải trên Windows bằng `curl.exe`, trích dẫn, ngày tải và mã SHA-256 nằm trong [NGUON.md](hoi_quy_chinh_xac/du_lieu/NGUON.md).
@@ -126,7 +164,7 @@ hoi_quy_chinh_xac/
 ├─ nhap_du_lieu.py      CSV → Fraction
 ├─ main.py              chạy tất cả
 ├─ chung_chi.py         Xᵀe == 0, hạng đủ
-├─ sinh_smt2.py         dữ liệu → .smt2
+├─ sinh_smt2.py         sinh SMT-LIB và chạy Z3
 ├─ sinh_lean.py         dữ liệu → .lean
 ├─ doi_nist.py         kiểm SHA-256 và đổi file StRD sang CSV
 ├─ doi_chieu_float.py   chính xác vs float
@@ -138,7 +176,8 @@ hoi_quy_chinh_xac/
 │  ├─ goc/              ba file .dat của NIST (chỉ có ở máy chạy)
 │  └─ norris.csv, longley.csv, filip.csv (tạo tại máy chạy)
 ├─ z3/
-│  └─ toi_uu.smt2
+│  ├─ toi_uu.smt2       câu hỏi về nghiệm của ví dụ 4 điểm
+│  └─ ket_qua.txt       SHA-256, phiên bản Z3, ngày chạy và câu trả lời
 └─ lean/                project Mathlib
    └─ ToiUu.lean
 ```
@@ -153,15 +192,16 @@ hoi_quy_chinh_xac/
 | `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-28 12:04) | 
 | `main.py` | ✅ hoàn thành (2026-12-28 19:04), sau này ghi thêm file `.smt2` và `.lean` |
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
-| `sinh_smt2.py` | rỗng, chờ code | 
+| `sinh_smt2.py` | ✅ hoàn thành (2026-12-28 21:09) |
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_nist.py` | ✅ hoàn thành (2026-12-28 19:04) |
 | `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 19:04) |
 | `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 16:07) |
 | `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 19:04) |
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 21:09) |
 | `du_lieu/NGUON.md` | ✅ hoàn thành (2026-12-28 19:04) |
-| `z3/toi_uu.smt2` | rỗng, chờ code | 
+| `z3/toi_uu.smt2` | ✅ hoàn thành (2026-12-28 21:09) |
+| `z3/ket_qua.txt` | ✅ hoàn thành (2026-12-28 21:09) |
 | `lean/ToiUu.lean` | rỗng, chờ code | 
 
 Thời gian hoàn thành là giờ Việt Nam (UTC+7) của commit cuối cùng sửa file đó trên `main`.
@@ -207,7 +247,7 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction` và báo `ValueError` kèm số dòng nếu số cột khác tiêu đề. |
 | `main.py` | Khi không có tham số, giải và kiểm chứng ví dụ 4 điểm trước các CSV trong `du_lieu/`, báo nghiệm có duy nhất không, kiểm quy tắc của nhóm rồi chạy `kiem_tra.py`. Ghi thêm tên file CSV để thử dữ liệu khác. Thoát với mã 1 khi có phần chưa đạt. |
 | `chung_chi.py` | `kiem_chung(rows, w)` trả `True` khi và chỉ khi Xᵀ(Xw − y) = 0 chính xác. Nếu `w` sai số phần tử, hàm báo `AssertionError`. `du_hang_cot(rows)` kiểm tra các cột của X, kể cả cột 1 ứng với hệ số chặn, có độc lập tuyến tính hay không. Nghiệm tối ưu là duy nhất khi và chỉ khi X đủ hạng cột. |
-| `sinh_smt2.py` | `sinh_smt2(rows, w)`: trả văn bản SMT-LIB hỏi "có v ≠ w nào mà SSE(v) ≤ SSE(w) không" |
+| `sinh_smt2.py` | `sinh_smt2(rows, w)` sinh câu hỏi về tính tối ưu duy nhất. `chay_z3(tep, giay=60)` trả câu trả lời và phiên bản Z3. |
 | `sinh_lean.py` | `sinh_lean(rows, w)`: trả văn bản Lean 4 chứng minh w tối ưu |
 | `doi_nist.py` | Kiểm SHA-256 và chuyển đổi từng bộ độc lập. Pytest kiểm tra bằng dữ liệu tự tạo và đối chiếu với NIST khi có CSV. |
 | `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py` | Chạy ba ví dụ trước các CSV trong `du_lieu/` khi không có tham số. |
