@@ -8,5 +8,8 @@ services:
     command: giao-dien
     # Chỉ máy này mở được trang, máy khác trong mạng thì không.
     ports: ["127.0.0.1:6080:6080"]
-    # File CSV bỏ vào du_lieu/ trên máy thì giao diện thấy ngay lần mở sau.
-    volumes: ["./hoi_quy_chinh_xac/du_lieu:/du_an/hoi_quy_chinh_xac/du_lieu:ro"]
+    volumes:
+      # File CSV bỏ vào du_lieu/ trên máy thì giao diện thấy ngay lần mở sau.
+      - ./hoi_quy_chinh_xac/du_lieu:/du_an/hoi_quy_chinh_xac/du_lieu:ro
+      # File cho Z3 và Lean mà báo cáo ghi ra thì nằm lại trên máy.
+      - ./hoi_quy_chinh_xac/chung_minh:/du_an/hoi_quy_chinh_xac/chung_minh

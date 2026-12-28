@@ -57,15 +57,22 @@ def sinh_smt2(rows, w):
     return "\n".join(dong) + "\n"
 
 
-def chay_z3(tep, giay=60):
-    """Chạy chương trình z3, trả về (câu trả lời, phiên bản)."""
+def _het_gio(giay):
+    raise subprocess.TimeoutExpired("z3", giay)
+
+
+def chay_z3(noi_dung, giay=60):
+    """Đưa bài toán cho Z3, trả về (câu trả lời, phiên bản). Quá `giay` giây thì ném TimeoutExpired."""
     phien_ban = subprocess.run(
         ["z3", "-version"], capture_output=True, encoding="utf-8", timeout=giay, check=True,
     )
+    # -in: đưa thẳng nội dung, vì trên Windows Z3 không mở được file nằm trong thư mục có dấu tiếng Việt.
+    # -T: Z3 tự dừng khi hết giờ, nên đóng chương trình này giữa chừng thì không còn z3 chạy ngầm.
     kq = subprocess.run(
-        ["z3", "-smt2", str(Path(tep).resolve())],
-        capture_output=True, encoding="utf-8", timeout=giay, check=True,
+        ["z3", f"-T:{giay}", "-smt2", "-in"], input=noi_dung,
+        capture_output=True, encoding="utf-8", timeout=giay + 5, check=True,
     )
+    kq.stdout.strip() == "timeout" and _het_gio(giay)
     return kq.stdout.strip(), phien_ban.stdout.strip()
 
 
@@ -81,7 +88,7 @@ def main():
     tep = THU_MUC_Z3 / "toi_uu.smt2"
     tep.write_text(sinh_smt2(BON_DIEM, hoi_quy(BON_DIEM)), encoding="utf-8", newline="\n")
     try:
-        tra_loi, phien_ban = chay_z3(tep)
+        tra_loi, phien_ban = chay_z3(tep.read_text(encoding="utf-8"))
     except FileNotFoundError:
         print("chưa kiểm vì không tìm thấy chương trình z3 trong PATH.")
         return 1

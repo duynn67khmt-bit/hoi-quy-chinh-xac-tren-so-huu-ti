@@ -27,6 +27,7 @@ from hoi_quy_chinh_xac.hoi_quy import hoi_quy
 from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
 from hoi_quy_chinh_xac.nhap_du_lieu import doc
 from hoi_quy_chinh_xac.kiem_rang_buoc import kiem_tra_tep
+from hoi_quy_chinh_xac.sinh_lean import sinh_lean
 
 # 4 điểm (0,1), (1,2), (2,2), (3,4): nghiệm đúng là [9/10, 9/10]
 BON_DIEM = [
@@ -40,6 +41,10 @@ BON_DIEM = [
 def nhan(A, w):
     """Tính A·w, để thay nghiệm ngược lại vào hệ."""
     return [sum(a * x for a, x in zip(hang, w)) for hang in A]
+
+
+def _bo_qua(ly_do):
+    raise unittest.SkipTest(ly_do)
 
 
 def bat_loi(ham, *tham_so):
@@ -370,22 +375,28 @@ def test_main_csv_o_qua_dai(tmp_path, capsys):
     assert "[9/10, 9/10]" in capsys.readouterr().out
 
 
+def _chay_main(thu_muc, *cac_tep):
+    """Chạy main() ở tiến trình riêng như người dùng, chỉ khác là file cho Z3 và Lean ghi vào thư mục tạm."""
+    lenh = "import sys; from hoi_quy_chinh_xac import main; main.THU_MUC = sys.argv.pop(1); main.main()"
+    return subprocess.run([sys.executable, "-c", lenh, str(thu_muc), *map(str, cac_tep)],
+                          capture_output=True, encoding="utf-8", timeout=30, cwd=f"{main.THU_MUC}/..")
+
+
 def test_main_in_duoc_khi_dau_ra_khong_phai_utf8(tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
     tep = tmp_path / "bon_diem.csv"
     tep.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
-    kq = subprocess.run([sys.executable, "-m", "hoi_quy_chinh_xac.main", str(tep)],
-                        capture_output=True, encoding="utf-8", timeout=30, cwd=f"{main.THU_MUC}/..")
+    kq = _chay_main(tmp_path, tep)
     assert kq.returncode == 0, kq.stderr
     assert "KẾT LUẬN: mọi phần đã chạy đều đạt" in kq.stdout.splitlines()
+    assert (tmp_path / "chung_minh" / "bon_diem.smt2").is_file(), "main phải ghi file cho Z3 mà không cần thêm lệnh nào"
 
 
 def test_main_csv_thieu_ngoac_kep(tmp_path):
     hong, tot = tmp_path / "hong.csv", tmp_path / "tot.csv"
     hong.write_text('x,y\n0,1\n1,"2\n', encoding="utf-8")
     tot.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
-    kq = subprocess.run([sys.executable, "-m", "hoi_quy_chinh_xac.main", str(hong), str(tot)],
-                        capture_output=True, encoding="utf-8", timeout=30, cwd=f"{main.THU_MUC}/..")
+    kq = _chay_main(tmp_path, hong, tot)
     assert kq.returncode == 1 and "hong.csv" in kq.stderr and "tot.csv" not in kq.stderr
     assert "[9/10, 9/10]" in kq.stdout and "Traceback" not in kq.stderr
 
@@ -416,7 +427,37 @@ def test_main_bao_khi_kiem_chung_sai(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "kiem_chung", lambda rows, w: False)
     tep = tmp_path / "bon_diem.csv"
     tep.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
-    assert main.chay_mot_tep(tep) is False, "main: kiểm chứng sai mà vẫn báo đạt"
+    assert main.chay_mot_tep(tep, tmp_path / "chung_minh") is False, "main: kiểm chứng sai mà vẫn báo đạt"
+    assert not (tmp_path / "chung_minh").exists(), "main: nghiệm sai thì không có gì để đưa cho Z3 và Lean"
+
+
+# 27) Mỗi bộ có thêm một bài toán cho Z3 và một chứng minh cho Lean
+def test_main_ghi_file_cho_z3_va_lean(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(main, "THU_MUC", str(tmp_path))
+    bon_diem, trung_cot = tmp_path / "bon_diem.csv", tmp_path / "trung_cot.csv"
+    bon_diem.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    trung_cot.write_text("x,y\n1,2\n1,4\n", encoding="utf-8")
+    assert main.chay([bon_diem, trung_cot], tmp_path / "chung_minh") == []
+    ghi = sorted((tmp_path / "chung_minh").iterdir())
+    assert [t.name for t in ghi] == ["bon_diem.lean", "bon_diem.smt2"], "bộ thiếu hạng không có nghiệm duy nhất để chứng minh"
+    w = hoi_quy(BON_DIEM)
+    assert ghi[0].read_bytes().decode("utf-8") == sinh_lean(BON_DIEM, w)
+    assert ghi[1].read_bytes().decode("utf-8") == smt.sinh_smt2(BON_DIEM, w)
+    assert "bon_diem.smt2" in capsys.readouterr().out
+    assert main.chay([bon_diem]) == [] and "bon_diem.smt2" not in capsys.readouterr().out, "chỉ ghi khi được yêu cầu"
+
+
+def test_main_khong_ghi_duoc_file_thi_chi_bao(tmp_path, capsys):
+    """Nghiệm vẫn đúng dù thư mục không cho ghi, nên không được tính là chưa đạt."""
+    tep, cho_ghi = tmp_path / "bon_diem.csv", tmp_path / "chung_minh"
+    tep.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    cho_ghi.write_text("đây là file chứ không phải thư mục", encoding="utf-8")
+    assert main.chay_mot_tep(tep, cho_ghi) is True
+    da_in = capsys.readouterr().out
+    assert "[9/10, 9/10]" in da_in and "không ghi được" in da_in
+    tep.write_text(f"x,y\n1/1{'0' * 3000},1\n1,2\n2,3\n", encoding="utf-8")
+    assert main.chay_mot_tep(tep, tmp_path / "moi") is True and not (tmp_path / "moi").exists()
+    assert "có số quá dài" in capsys.readouterr().out, "Python không viết số nguyên dài hơn 4.300 chữ số"
 
 
 # ---------- M6: đối chiếu số học và chuẩn hóa ----------
@@ -716,50 +757,70 @@ def test_smt2_tep_va_bao_cao_khop_nhau(tmp_path):
     assert dong[4] == "Trả lời: unsat"
 
 
-def _hoi_z3(tmp_path, rows, w):
-    tep = tmp_path / "cau hoi.smt2"
-    tep.write_text(smt.sinh_smt2(rows, w), encoding="utf-8", newline="\n")
+def _hoi_z3(rows, w):
     try:
-        tra_loi, phien_ban = smt.chay_z3(tep)
+        tra_loi, phien_ban = smt.chay_z3(smt.sinh_smt2(rows, w))
     except FileNotFoundError:
         raise unittest.SkipTest("Không có chương trình z3 trong PATH") from None
     assert re.search(r"\d+\.\d+", phien_ban)
     return tra_loi
 
 
-def test_z3_bon_diem_unsat(tmp_path):
-    assert _hoi_z3(tmp_path, BON_DIEM, hoi_quy(BON_DIEM)) == "unsat"
+def test_z3_bon_diem_unsat():
+    assert _hoi_z3(BON_DIEM, hoi_quy(BON_DIEM)) == "unsat"
 
 
-def test_z3_nhieu_bien_am_va_phan_so_unsat(tmp_path):
+def test_z3_nhieu_bien_am_va_phan_so_unsat():
     rows = [[-1, 0, F(-10, 3)], [0, F(1, 3), F(-7, 3)], [0, -1, F(5, 3)], [F(1, 2), -2, F(17, 3)]]
-    assert _hoi_z3(tmp_path, rows, [F(-4, 3), 2, -3]) == "unsat"
+    assert _hoi_z3(rows, [F(-4, 3), 2, -3]) == "unsat"
 
 
-def test_z3_chi_co_he_so_chan_unsat(tmp_path):
-    assert _hoi_z3(tmp_path, [[-1], [2], [3]], [F(4, 3)]) == "unsat"
+def test_z3_chi_co_he_so_chan_unsat():
+    assert _hoi_z3([[-1], [2], [3]], [F(4, 3)]) == "unsat"
 
 
-def test_z3_nghiem_sai_sat(tmp_path):
-    assert _hoi_z3(tmp_path, BON_DIEM, [1, 1]) == "sat"
+def test_z3_nghiem_sai_sat():
+    assert _hoi_z3(BON_DIEM, [1, 1]) == "sat"
 
 
-def test_z3_lech_mot_phan_muoi_mu_ba_muoi_sat(tmp_path):
+def test_z3_lech_mot_phan_muoi_mu_ba_muoi_sat():
     w = hoi_quy(BON_DIEM)
     w[1] += F(1, 10**30)
-    assert _hoi_z3(tmp_path, BON_DIEM, w) == "sat"
+    assert _hoi_z3(BON_DIEM, w) == "sat"
 
 
-def test_z3_nghiem_float_sat(tmp_path):
-    assert _hoi_z3(tmp_path, BON_DIEM, hoi_quy_float(BON_DIEM)) == "sat"
+def test_z3_nghiem_float_sat():
+    assert _hoi_z3(BON_DIEM, hoi_quy_float(BON_DIEM)) == "sat"
 
 
-def test_z3_toi_uu_khong_duy_nhat_sat(tmp_path):
+def test_z3_toi_uu_khong_duy_nhat_sat():
     # x2 = 2*x1. Hai nghiệm khác nhau đều cho SSE bằng 0.
     rows = [[0, 0, 1], [1, 2, 3], [2, 4, 5]]
     w = [1, 2, 0]
     assert kiem_chung(rows, w) and kiem_chung(rows, [1, 0, 1])
-    assert _hoi_z3(tmp_path, rows, w) == "sat"
+    assert _hoi_z3(rows, w) == "sat"
+
+
+def test_z3_tu_dung_khi_het_gio(monkeypatch):
+    """Z3 phải tự dừng, để đóng cửa sổ giữa chừng thì không còn z3 chạy ngầm. Lúc đó nó in timeout và thoát mã 0."""
+    lenh = []
+
+    def chay(tham_so, **_):
+        lenh.append(tham_so)
+        return subprocess.CompletedProcess(tham_so, 0, ["timeout\n", "Z3 version 4.13.3 - 64 bit\n"]["-version" in tham_so], "")
+
+    monkeypatch.setattr(smt.subprocess, "run", chay)
+    loi = bat_loi(smt.chay_z3, "(check-sat)", 7)
+    assert isinstance(loi, subprocess.TimeoutExpired) and "-T:7" in lenh[1]
+
+
+def test_smt2_chay_duoc_trong_thu_muc_co_dau(tmp_path, monkeypatch, capsys):
+    """Z3 trên Windows không mở được file nằm trong thư mục có dấu, như thư mục mang tên người dùng."""
+    monkeypatch.setattr(smt, "THU_MUC_Z3", tmp_path / "Nguyễn Ngọc Duy")
+    ma = smt.main()
+    da_in = capsys.readouterr()
+    "không tìm thấy" in da_in.out and _bo_qua("Không có chương trình z3 trong PATH")
+    assert ma == 0, da_in
 
 
 def test_smt2_chua_kiem_giu_nguyen_ket_qua(tmp_path, monkeypatch, capsys):
@@ -767,7 +828,7 @@ def test_smt2_chua_kiem_giu_nguyen_ket_qua(tmp_path, monkeypatch, capsys):
     tep = tmp_path / "ket_qua.txt"
     tep.write_bytes(b"ket qua cu\r\n")
 
-    def khong_chay_duoc(duong_dan):
+    def khong_chay_duoc(noi_dung):
         raise loi
 
     monkeypatch.setattr(smt, "chay_z3", khong_chay_duoc)
@@ -781,7 +842,7 @@ def test_smt2_chua_kiem_giu_nguyen_ket_qua(tmp_path, monkeypatch, capsys):
 def test_smt2_ghi_dung_cau_tra_loi_va_ma_thoat(tmp_path, monkeypatch):
     monkeypatch.setattr(smt, "THU_MUC_Z3", tmp_path)
     for tra_loi, ma_thoat in (("sat", 1), ("unknown", 1), ("unsat", 0)):
-        monkeypatch.setattr(smt, "chay_z3", lambda tep: (tra_loi, "Z3 version 1.2.3"))
+        monkeypatch.setattr(smt, "chay_z3", lambda noi_dung: (tra_loi, "Z3 version 1.2.3"))
         assert smt.main() == ma_thoat
         bai_toan = (tmp_path / "toi_uu.smt2").read_bytes()
         bao_cao = (tmp_path / "ket_qua.txt").read_bytes()

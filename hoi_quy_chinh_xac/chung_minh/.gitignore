@@ -1,0 +1,4 @@
+# main.py ghi file cho Z3 và Lean vào thư mục này.
+# Không đưa lên git, vì file của ba bộ NIST chứa số liệu mà NIST không cho phát hành lại.
+*
+!.gitignore

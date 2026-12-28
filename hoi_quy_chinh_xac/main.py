@@ -3,11 +3,12 @@
     python3 main.py               ví dụ 4 điểm, rồi mọi file .csv trong du_lieu/
     python3 main.py a.csv b.csv   các file CSV chỉ định, để thử dữ liệu của mình
 
-Mỗi bộ dữ liệu đi qua 4 bước:
+Mỗi bộ dữ liệu đi qua 5 bước:
 1. Đọc CSV thành số Fraction (nhap_du_lieu).
 2. Kiểm tra hạng cột của X để biết nghiệm tối ưu có duy nhất hay không (chung_chi).
 3. Giải hồi quy khi nghiệm là duy nhất (hoi_quy, bên trong gọi giai_he).
 4. Kiểm chứng nghiệm là tối ưu: Xᵀ(Xw − y) = 0 (chung_chi).
+5. Ghi bài toán cho Z3 và chứng minh cho Lean vào chung_minh/ (sinh_smt2, sinh_lean).
 Sau đó kiểm quy tắc của nhóm (kiem_rang_buoc) và chạy mọi test (kiem_tra, bằng Pytest).
 Thoát với mã 0 khi mọi phần đều đạt, mã 1 khi có phần chưa đạt.
 """
@@ -26,6 +27,8 @@ from hoi_quy_chinh_xac.nhap_du_lieu import doc
 from hoi_quy_chinh_xac.hoi_quy import hoi_quy, ma_tran_X, vector_y, tich_vo_huong
 from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
 from hoi_quy_chinh_xac.kiem_rang_buoc import kiem_tra_tep
+from hoi_quy_chinh_xac.sinh_lean import sinh_lean
+from hoi_quy_chinh_xac.sinh_smt2 import sinh_smt2
 
 # Thư mục chứa main.py, để tìm du_lieu/ đúng chỗ dù chạy lệnh từ thư mục nào.
 THU_MUC = os.path.dirname(os.path.abspath(__file__))
@@ -95,12 +98,33 @@ def giai_va_kiem_chung(rows):
     return dung
 
 
+# ---------- Bước 5: file cho Z3 và Lean ----------
+
+def ghi_chung_minh(ten, rows, thu_muc):
+    """Ghi <ten>.smt2 và <ten>.lean để Z3 và Lean kiểm lại nghiệm. Không ghi được thì chỉ báo, vì nghiệm vẫn đúng."""
+    w = hoi_quy(rows)
+    try:
+        noi_dung = [(ten + ".smt2", sinh_smt2(rows, w)), (ten + ".lean", sinh_lean(rows, w))]
+        thu_muc.mkdir(exist_ok=True)
+        for ten_tep, chu in noi_dung:
+            (thu_muc / ten_tep).write_text(chu, encoding="utf-8", newline="\n")
+        print("  Đã ghi     :", ", ".join(f"{thu_muc.name}/{ten_tep}" for ten_tep, _ in noi_dung))
+    except OSError as loi:
+        print(f"  Z3 và Lean : không ghi được file ({loi})")
+    except ValueError:   # Python không viết số nguyên dài hơn 4.300 chữ số
+        print("  Z3 và Lean : không ghi được file vì có số quá dài")
+
+
+# ---------- Chạy một file ----------
+
 def _bao_tep_rong():
     raise ValueError("Cần ít nhất một hàng dữ liệu sau tiêu đề")
 
 
-def chay_mot_tep(tep):
-    """Chạy cả 4 bước cho một file CSV. Trả False khi file hỏng hoặc nghiệm không qua kiểm chứng.
+def chay_mot_tep(tep, cho_ghi=None):
+    """Chạy các bước cho một file CSV. Trả False khi file hỏng hoặc nghiệm không qua kiểm chứng.
+
+    `cho_ghi` là thư mục nhận file cho Z3 và Lean, để trống thì bỏ qua bước 5.
 
     File hỏng chỉ bị báo lỗi, không làm dừng chương trình, để các file sau vẫn được giải.
     Bộ thiếu hạng không phải lỗi: chỉ báo là nghiệm không duy nhất rồi thôi, không giải.
@@ -111,7 +135,9 @@ def chay_mot_tep(tep):
         du_hang = du_hang_cot(rows)
         print(f"  Số điểm    : {len(rows)}")
         print("  Hạng cột   :", ["Thiếu hạng, nghiệm tối ưu không duy nhất", "Đủ hạng, nghiệm tối ưu duy nhất"][du_hang])
-        return not du_hang or giai_va_kiem_chung(rows)
+        dat = not du_hang or giai_va_kiem_chung(rows)
+        dat and du_hang and cho_ghi and ghi_chung_minh(Path(tep).stem, rows, cho_ghi)
+        return dat
     except (OSError, csv.Error, ValueError, ArithmeticError) as loi:
         print(f"  Lỗi dữ liệu: {loi}")
         return False
@@ -150,13 +176,13 @@ def bo_qua_test():
 
 # ---------- Chạy tất cả ----------
 
-def chay(cac_tep=()):
+def chay(cac_tep=(), cho_ghi=None):
     """Chạy toàn bộ quy trình. Trả list tên các phần chưa đạt, rỗng nếu mọi phần đều đạt."""
     with tempfile.TemporaryDirectory() as thu_muc_tam:
         tep_csv = list(cac_tep) or ghi_vi_du(thu_muc_tam) + cac_tep_csv(THU_MUC)
         ket_qua = []
         for tep in tep_csv:
-            ket_qua.append((os.path.basename(tep), chay_mot_tep(tep)))
+            ket_qua.append((os.path.basename(tep), chay_mot_tep(tep, cho_ghi)))
             print()
     ket_qua.append(("quy tắc của nhóm", kiem_quy_tac_du_an()))
     print()
@@ -169,7 +195,7 @@ def main():
     """Chạy với các file CSV ghi sau tên lệnh, in kết luận và thoát với mã 0 hoặc 1."""
     for luong in (sys.stdout, sys.stderr):
         hasattr(luong, "reconfigure") and luong.reconfigure(encoding="utf-8")
-    chua_dat = chay(sys.argv[1:])
+    chua_dat = chay(sys.argv[1:], Path(THU_MUC) / "chung_minh")
     co_loi = len(chua_dat) > 0
     ket_luan = ["mọi phần đã chạy đều đạt", f"chưa đạt ở: {', '.join(chua_dat)}"][co_loi]
     print(f"\nKẾT LUẬN: {ket_luan}", file=[sys.stdout, sys.stderr][co_loi])

@@ -34,6 +34,8 @@ python3 hoi_quy_chinh_xac/main.py a.csv # chạy với file CSV của mình
 python3 -m hoi_quy_chinh_xac.giao_dien  # mở giao diện
 ```
 
+Với mỗi bộ có nghiệm duy nhất, `main.py` ghi thêm `<tên>.smt2` và `<tên>.lean` vào `hoi_quy_chinh_xac/chung_minh/` để đưa cho Z3 và Lean kiểm lại. Git bỏ qua các file này.
+
 Cài xong thì gọi được thư viện từ bất kỳ thư mục nào:
 
 ```python
@@ -61,7 +63,8 @@ Lần đầu mất vài phút để tải và dựng ảnh, khoảng 1 GB. Sửa
 
 - Giao diện hiện trong trình duyệt và chỉ máy đang chạy Docker mở được. Gõ `thoat` trong cửa sổ hoặc bấm Ctrl+C ở terminal để dừng.
 - Muốn xem dữ liệu của mình thì bỏ file CSV vào `hoi_quy_chinh_xac/du_lieu/` rồi chạy lại `docker compose up`.
-- Ảnh không có Lean, vì riêng Lean đã chiếm 3,3 GB. Giao diện vẫn hiện kết quả Lean đã lưu. Ảnh cũng không chứa số liệu NIST.
+- File cho Z3 và Lean mà `bao-cao` ghi ra nằm lại trên máy, trong `hoi_quy_chinh_xac/chung_minh/`.
+- Ảnh có Z3 nhưng không có Lean, vì riêng Lean đã chiếm 3,3 GB. Gõ `lean` thì chỉ ví dụ 4 điểm có kết quả đã lưu. Ảnh cũng không chứa số liệu NIST.
 
 ### M7 – Giao diện
 
@@ -81,14 +84,16 @@ Cửa sổ dùng như terminal và có ba trang. **Trước và sau** đặt ngh
 | Tab, `bo 2` | đổi bộ dữ liệu |
 | `mo` hoặc Ctrl+O | chọn một file CSV, cột cuối là y |
 | `thu 1 1` | thử một nghiệm khác, xem SSE có nhỏ hơn được không |
-| `z3`, `lean` | xem nguyên văn file chứng minh và kết quả máy kiểm |
+| `z3`, `lean` | cho Z3 hoặc Lean kiểm lại bộ đang xem, kèm nguyên văn đã đưa cho nó |
 | Ctrl và +, −, 0 hoặc lăn chuột | cỡ chữ |
 | F11 | toàn màn hình, chữ to lên cho máy chiếu. Esc để thoát. |
 | `giup`, `thoat` | danh sách lệnh, đóng cửa sổ |
 
 Trên macOS, dùng Cmd thay cho Ctrl trong bảng trên và Ctrl Cmd F thay cho F11.
 
-Cửa sổ dùng `tkinter` của thư viện chuẩn. Trên Windows và macOS, bộ cài từ python.org đã kèm sẵn. Python của Homebrew cần thêm `brew install python-tk@3.14` (đổi 3.14 thành phiên bản đang dùng). Trên Ubuntu cần `sudo apt install python3-tk`. Kết quả Z3 và Lean chỉ được hiện khi mã SHA-256 đã lưu còn khớp với file, không thì trang ghi là chưa kiểm.
+Cửa sổ dùng `tkinter` của thư viện chuẩn. Trên Windows và macOS, bộ cài từ python.org đã kèm sẵn. Python của Homebrew cần thêm `brew install python-tk@3.14` (đổi 3.14 thành phiên bản đang dùng). Trên Ubuntu cần `sudo apt install python3-tk`.
+
+Z3 và Lean chạy ở nền nên trong lúc chờ vẫn dùng cửa sổ bình thường. Z3 có 30 giây, Lean có 300 giây, quá giờ thì trang ghi là chưa kiểm. Trên máy chưa cài, ví dụ 4 điểm hiện kết quả nhóm đã lưu nếu mã SHA-256 còn khớp, các bộ khác ghi là chưa kiểm.
 
 ### M6 – Đối chiếu với float và kiểm tra khi đổi thang
 
@@ -173,7 +178,7 @@ Lệnh thứ hai sinh `hoi_quy_chinh_xac/z3/toi_uu.smt2` cho `w = [9/10, 9/10]`,
 
 Mô-đun chỉ trả mã 0 khi nhận `unsat`. Khi thiếu Z3 hoặc quá 60 giây, chương trình báo “chưa kiểm”, trả mã 1 và giữ nguyên báo cáo cũ. Khi thiếu Z3, Pytest bỏ qua các test gọi Z3 thật, vẫn kiểm tra phần sinh văn bản và xử lý báo cáo.
 
-Với dữ liệu khác, `sinh_smt2(rows, w)` trả văn bản SMT-LIB. Mỗi hệ số được đổi bằng `Fraction(x)`, nên hệ số `float` giữ nguyên giá trị nhị phân. Sau khi lưu văn bản vào file, gọi `chay_z3(tep, giay=60)` để nhận cặp `(câu trả lời, phiên bản)`. Cả hai hàm nằm trong `hoi_quy_chinh_xac.sinh_smt2`.
+Với dữ liệu khác, `sinh_smt2(rows, w)` trả văn bản SMT-LIB. Mỗi hệ số được đổi bằng `Fraction(x)`, nên hệ số `float` giữ nguyên giá trị nhị phân. Đưa văn bản đó cho `chay_z3(noi_dung, giay=60)` để nhận cặp `(câu trả lời, phiên bản)`. Cả hai hàm nằm trong `hoi_quy_chinh_xac.sinh_smt2`. Trên Windows, Z3 không mở được file nằm trong thư mục có dấu tiếng Việt, nên `chay_z3` đưa thẳng nội dung thay vì đưa tên file. Lệnh thứ ba ở trên đưa tên file, nên chỉ chạy được khi đường dẫn không dấu.
 
 ### M9 – Lean 4
 
@@ -191,7 +196,9 @@ python -m pytest -v -rs hoi_quy_chinh_xac/test_lean.py
 - `Classical.choice` cho phép chọn một phần tử của một kiểu đã biết là không rỗng.
 - `Quot.sound` cho biết hai phần tử tương đương có cùng ảnh trong kiểu thương.
 
-Kết quả lưu trong `lean/ket_qua.txt`. Khi thiếu Lean hoặc quá 300 giây, lệnh báo “chưa kiểm”, trả mã 1 và giữ nguyên báo cáo cũ.
+Kết quả lưu trong `lean/ket_qua.txt`. Khi thiếu Lean, Lean không khởi động được hoặc quá 300 giây, lệnh báo “chưa kiểm”, trả mã 1 và giữ nguyên báo cáo cũ.
+
+Chạy lệnh `elan toolchain install` ở trên trước khi gõ `lean` trong giao diện. Bỏ qua bước này thì lúc gõ `lean`, elan mới bắt đầu tải 661 MB và dễ quá 300 giây.
 
 ### M10 – Đối chiếu với kết quả NIST
 
@@ -256,6 +263,7 @@ hoi_quy_chinh_xac/
 │  ├─ NGUON.md          nguồn, ngày tải, mã SHA-256 và cách tải
 │  ├─ goc/              ba file .dat của NIST (chỉ có ở máy chạy)
 │  └─ norris.csv, longley.csv, filip.csv (tạo tại máy chạy)
+├─ chung_minh/          main.py ghi <tên>.smt2 và <tên>.lean vào đây (chỉ có ở máy chạy)
 ├─ z3/
 │  ├─ toi_uu.smt2       câu hỏi về nghiệm của ví dụ 4 điểm
 │  └─ ket_qua.txt       SHA-256, phiên bản Z3, ngày chạy và câu trả lời
@@ -273,17 +281,17 @@ hoi_quy_chinh_xac/
 | `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `main.py` | ✅ hoàn thành (2026-12-28 19:04), sau này ghi thêm file `.smt2` và `.lean` |
-| `giao_dien.py`, `trang.py` | ✅ hoàn thành (2026-12-28 23:07), đọc kết quả Lean từ `lean/ket_qua.txt` |
-| `test_giao_dien.py`, `test_trang.py` | ✅ hoàn thành (2026-12-28 23:07) |
+| `main.py` | ✅ hoàn thành (2026-12-29 00:13) |
+| `giao_dien.py`, `trang.py` | ✅ hoàn thành (2026-12-29 00:13) |
+| `test_giao_dien.py`, `test_trang.py` | ✅ hoàn thành (2026-12-29 00:13) |
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
-| `sinh_smt2.py` | ✅ hoàn thành (2026-12-28 21:09) |
-| `sinh_lean.py`, `test_lean.py` | ✅ hoàn thành (2026-12-28 22:47) |
+| `sinh_smt2.py` | ✅ hoàn thành (2026-12-29 00:13) |
+| `sinh_lean.py`, `test_lean.py` | ✅ hoàn thành (2026-12-29 00:13) |
 | `doi_nist.py` | ✅ hoàn thành (2026-12-28 19:04) |
 | `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 19:04) |
 | `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 16:07) |
 | `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 21:09) |
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-29 00:13) |
 | `du_lieu/NGUON.md` | ✅ hoàn thành (2026-12-28 19:04) |
 | `z3/toi_uu.smt2` | ✅ hoàn thành (2026-12-28 21:09) |
 | `z3/ket_qua.txt` | ✅ hoàn thành (2026-12-28 21:09) |
@@ -315,7 +323,7 @@ Mỗi lần push lên `main` hoặc mở, cập nhật pull request, GitHub Acti
 | Chấm từng file | Ubuntu, Python 3.10 và 3.14 | cài gói, tải số liệu NIST, chấm từng file, chạy mọi test |
 | Windows | Windows Server 2025, Python 3.10 và 3.14 | cài gói, chấm từng file, chạy mọi test |
 | macOS | macOS 26, Python 3.13 (Tk 8.6) và 3.14 (Tk 9) | như Windows, thêm Lean 4 |
-| Docker | máy Intel và máy ARM | dựng ảnh, in báo cáo, chạy mọi test trong ảnh, mở giao diện |
+| Docker | máy Intel và máy ARM | dựng ảnh, in báo cáo và ghi file cho Z3, Lean ra máy, chạy mọi test trong ảnh, mở giao diện |
 | Lean 4 kiểm chứng minh | Ubuntu, Windows | biên dịch chứng minh, chạy `test_lean.py` với cả ba bộ NIST |
 
 Z3 4.13.3 chạy thật trên cả ba hệ điều hành và trong Docker. Cửa sổ giao diện cũng được mở và bấm phím thật, riêng Linux và Docker mở trên màn hình ảo. Để CI không tự đỏ khi code không đổi, phiên bản hệ điều hành, Z3, Lean, Pytest và ảnh nền Docker được ghi cố định, và Z3, elan tải về phải khớp mã SHA-256. Riêng Python lấy bản vá mới nhất của từng nhánh. Khi trang NIST không truy cập được, các test cần số liệu đó được bỏ qua, phần còn lại vẫn chạy.
@@ -345,12 +353,12 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `giai_he.py` | `giai(A, b)`: giải A·w = b, trả list `Fraction` |
 | `hoi_quy.py` | `hoi_quy(rows)` nhận các hàng x₁ … xₖ, y và trả w = [hệ số chặn, w₁, …, wₖ]. Các hàng khác số cột gây lỗi `ValueError`. |
 | `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction` và báo `ValueError` kèm số dòng nếu số cột khác tiêu đề. |
-| `main.py` | Khi không có tham số, giải và kiểm chứng ví dụ 4 điểm trước các CSV trong `du_lieu/`, báo nghiệm có duy nhất không, kiểm quy tắc của nhóm rồi chạy `kiem_tra.py`. Ghi thêm tên file CSV để thử dữ liệu khác. Thoát với mã 1 khi có phần chưa đạt. |
-| `trang.py` | Các trang trả về chữ nên không cần cửa sổ để kiểm. Trang 1 có nghiệm của cả hai bên kèm kết quả kiểm chứng, bước khử cuối trùng nghiệm, trang 3 có Xᵀr = 0. |
+| `main.py` | Khi không có tham số, giải và kiểm chứng ví dụ 4 điểm trước các CSV trong `du_lieu/`, báo nghiệm có duy nhất không, ghi file cho Z3 và Lean vào `chung_minh/`, kiểm quy tắc của nhóm rồi chạy `kiem_tra.py`. Thêm tên file CSV sau lệnh để thử dữ liệu khác. Thoát với mã 1 khi có phần chưa đạt. |
+| `trang.py` | Các trang trả về chữ nên không cần cửa sổ để kiểm. Trang 1 có nghiệm của cả hai bên kèm kết quả kiểm chứng, bước khử cuối trùng nghiệm, trang 3 có Xᵀr = 0. Lệnh `z3` và `lean` chạy ở luồng riêng cho bộ đang xem. |
 | `giao_dien.py` | Nạp được cả khi máy thiếu `tkinter`. Mọi kiểu chữ trong `trang.py` đều có màu. |
 | `chung_chi.py` | `kiem_chung(rows, w)` trả `True` khi và chỉ khi Xᵀ(Xw − y) = 0 chính xác. Nếu `w` sai số phần tử, hàm báo `AssertionError`. `du_hang_cot(rows)` kiểm tra các cột của X, kể cả cột 1 ứng với hệ số chặn, có độc lập tuyến tính hay không. Nghiệm tối ưu là duy nhất khi và chỉ khi X đủ hạng cột. |
-| `sinh_smt2.py` | `sinh_smt2(rows, w)` sinh câu hỏi về tính tối ưu duy nhất. `chay_z3(tep, giay=60)` trả câu trả lời và phiên bản Z3. |
-| `sinh_lean.py` | `sinh_lean(rows, w)` sinh văn bản chứng minh tính tối ưu duy nhất. `chay_lean(tep, giay=300)` trả kết luận, phiên bản và đầu ra của Lean. |
+| `sinh_smt2.py` | `sinh_smt2(rows, w)` sinh câu hỏi về tính tối ưu duy nhất. `chay_z3(noi_dung, giay=60)` trả câu trả lời và phiên bản Z3. |
+| `sinh_lean.py` | `sinh_lean(rows, w)` sinh văn bản chứng minh tính tối ưu duy nhất. `chay_lean(noi_dung, giay=300)` trả kết luận, phiên bản và đầu ra của Lean. |
 | `doi_nist.py` | Kiểm SHA-256 và chuyển đổi từng bộ độc lập. Pytest kiểm tra bằng dữ liệu tự tạo và đối chiếu với NIST khi có CSV. |
 | `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py` | Chạy ba ví dụ trước các CSV trong `du_lieu/` khi không có tham số. |
 | `kiem_tra.py` | các hàm `test_…` dùng `assert`; Pytest phải tìm thấy ít nhất một hàm và mọi test đều đạt |

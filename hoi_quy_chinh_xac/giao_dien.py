@@ -102,7 +102,7 @@ class CuaSo:
     def __init__(self, tkinter, goc, phien):
         self.tkinter, self.goc, self.phien = tkinter, goc, phien
         self.he = goc.tk.call("tk", "windowingsystem")   # win32, aqua hoặc x11
-        self.hen = self.noi = None
+        self.hen = self.noi = self.nhip = None
         self.toan, self.khung = False, ""   # đang chiếu toàn màn hình hay không, và khung cửa sổ trước lúc chiếu
         self.cot, self.co_that, self.so_dong, self.khoang = 0, 0, 1, (0, 1)
         self.luc_xoa, self.lan_du = -1000, 0
@@ -431,6 +431,9 @@ class CuaSo:
         self.cot = cot or self.cot
         noi_cu, self.noi = self.noi, (self.phien.trang, self.phien.bo.ten)
         dong_dau = int(self.man.index("@0,0").split(".")[0])
+        # Hỏi trước khi vẽ. Z3 trả lời đúng lúc đang vẽ thì vẫn còn một lần ngó lại để thấy.
+        self.phien.dang_chay() and self._hen_xem_lai()
+        self.cau_da_ve = self.phien.cau_tu_doi()
         trang = self.phien.ve(self.cot)
         self.so_dong = len(trang)
         self._viet(self.man, trang)
@@ -440,6 +443,16 @@ class CuaSo:
         self._viet_dong(self.bao, self.phien.thong_bao)
         self._viet_dong(self.goi_y, self.phien.goi_y())
         self._bao_con_lai()
+
+    def _hen_xem_lai(self):
+        """Z3 và Lean chạy ở luồng khác, mà chỉ luồng này được đụng vào cửa sổ, nên lâu lâu phải tự ngó lại."""
+        self.nhip and self.goc.after_cancel(self.nhip)
+        self.nhip = self.goc.after(200, self._xem_lai)
+
+    def _xem_lai(self):
+        """Câu trạng thái có đổi mới vẽ lại, vì vẽ lại làm mất phần người xem đang kéo chuột chọn."""
+        self.nhip, con_chay = None, self.phien.dang_chay()
+        [lambda: con_chay and self._hen_xem_lai(), self._ve][self.phien.cau_tu_doi() != self.cau_da_ve]()
 
 
 def mo_cua_so(phien=None):

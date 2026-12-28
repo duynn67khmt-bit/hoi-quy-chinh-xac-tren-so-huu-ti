@@ -33,8 +33,12 @@ jobs:
       - name: Dựng ảnh
         run: docker compose build
 
-      - name: In báo cáo
-        run: docker compose run --rm hoi-quy bao-cao
+      - name: In báo cáo, rồi xem file cho Z3 và Lean có ra tới máy không
+        run: |
+          chmod 777 hoi_quy_chinh_xac/chung_minh   # người dùng trong container khác người dùng của máy chấm
+          docker compose run --rm hoi-quy bao-cao
+          grep "check-sat" hoi_quy_chinh_xac/chung_minh/vi_du_4_diem.smt2
+          grep "theorem duy_nhat " hoi_quy_chinh_xac/chung_minh/vi_du_4_diem.lean
 
       - name: Chạy mọi test trong ảnh, có Z3 và cửa sổ thật
         run: |
