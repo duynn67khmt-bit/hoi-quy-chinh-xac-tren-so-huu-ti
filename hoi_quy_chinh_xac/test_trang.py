@@ -115,7 +115,8 @@ def test_trang_tung_buoc_danh_dau_o_chot():
     assert "w0 = 9/10" in cuoi and "w1 = 9/10" in cuoi
 
 
-def test_trang_chung_minh():
+def test_trang_chung_minh(tmp_path, monkeypatch):
+    monkeypatch.setattr(tr, "THU_MUC", str(tmp_path))
     trang = tr.trang_chung_minh(bon_diem(), 100)
     chu = tr.chu(trang)
     assert "(-1/10, -1/5, 7/10, -2/5)" in chu and "Xᵀr = (0, 0)" in chu
