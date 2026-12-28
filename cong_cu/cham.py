@@ -231,6 +231,22 @@ def cham_kiem_tra():
     T.assertEqual(kq.returncode, 0, "; ".join(hong) or f"Pytest thoát với mã {kq.returncode}")
 
 
+def cham_trang():
+    tr = nap("trang")
+    phien = tr.Phien([tr.Bo("bốn điểm", BON_DIEM)])
+    T.assertEqual([tr.chu(phien.ve(100)).count(k) for k in ("0.9000000000000004", "SAI", "ĐÚNG")], [1, 1, 1],
+                  "trang 1 phải đặt nghiệm float cạnh nghiệm của nhóm, kèm kết quả kiểm chứng của từng bên")
+    T.assertEqual([hang[-1] for hang in phien.bo.cac_buoc[-1].M], NGHIEM, "bước khử cuối phải ra [9/10, 9/10]")
+    phien.doi_trang(3)
+    T.assertIn("Xᵀr = (0, 0)", tr.chu(phien.ve(100)), "trang 3 phải chỉ ra Xᵀr = 0 với nghiệm của nhóm")
+
+
+def cham_giao_dien():
+    """Nạp được cả khi máy thiếu tkinter. Cửa sổ thật do Pytest mở, trên màn hình ảo của CI."""
+    giao_dien = nap("giao_dien")
+    T.assertEqual([k[0] for k in giao_dien.KIEU_CHU], list(nap("trang").KIEU), "mỗi kiểu chữ trong trang.py phải có màu")
+
+
 DAC_TA = [
     ("__init__.py", cham_init),
     ("giai_he.py", cham_giai_he),
@@ -242,6 +258,8 @@ DAC_TA = [
     ("sinh_lean.py", cham_sinh_lean),
     ("doi_chieu_float.py", lambda: chay("doi_chieu_float.py")),
     ("doi_chieu_chuan_hoa.py", lambda: chay("doi_chieu_chuan_hoa.py")),
+    ("trang.py", cham_trang),
+    ("giao_dien.py", cham_giao_dien),
     ("kiem_rang_buoc.py", cham_kiem_rang_buoc),
     ("kiem_tra.py", cham_kiem_tra),
     ("z3/toi_uu.smt2", lambda: T.assertEqual(z3(doc_tep("z3/toi_uu.smt2"))[:1], ["unsat"], "Z3 phải trả unsat")),

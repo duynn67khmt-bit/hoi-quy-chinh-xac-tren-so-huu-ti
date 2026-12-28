@@ -15,8 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Cài Z3
-        run: sudo apt-get update -q && sudo apt-get install -y -q z3
+      # python3-tk và xvfb (màn hình ảo) để mở thử cửa sổ của giao_dien.py.
+      - name: Cài Z3, tkinter và màn hình ảo
+        run: sudo apt-get update -q && sudo apt-get install -y -q z3 python3-tk xvfb fonts-liberation
 
       # Python của Ubuntu không cho pip cài thẳng vào hệ thống, nên dùng môi trường ảo .venv.
       # Dòng cuối làm cho `python3` ở mọi bước sau là Python trong .venv.
@@ -51,4 +52,4 @@ jobs:
         run: python3 cong_cu/cham.py
 
       - name: Chạy mọi test bằng Pytest
-        run: python3 -m pytest -v
+        run: xvfb-run -a python3 -m pytest -v
