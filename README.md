@@ -3,12 +3,12 @@ Dự án bài tập lớn của (Ng Duy, Hữu Phước, Phúc Thiện)
 
 ## Hồi Quy Chính Xác Trên Số Hữu Tỉ (Exact Regression over the Rationals)
 
-Hồi quy bình phương tối thiểu tính **chính xác tuyệt đối** bằng số hữu tỉ (`fractions.Fraction`):
-không dùng số thực dấu phẩy động, không làm tròn, cùng dữ liệu luôn cho cùng kết quả.
+Lõi hồi quy bình phương tối thiểu tính **chính xác tuyệt đối** bằng số hữu tỉ (`fractions.Fraction`).
+Hai chương trình M6 chạy thêm phép hồi quy bằng `float` để đo sai số làm tròn.
 Chỉ dùng thư viện chuẩn Python 3, không gọi API nào. Riêng việc chạy test cần thêm Pytest.
 
-Least-squares regression computed exactly with rational numbers. It uses no floating point,
-so the same input always produces the same output. It needs only the Python 3 standard library
+The core computes least-squares regression exactly with rational numbers. The M6 experiments
+also fit a floating-point model for comparison. The project uses only the Python 3 standard library
 (running the tests also needs Pytest).
 
 ## Cài đặt và chạy
@@ -41,6 +41,28 @@ kiem_chung(rows, w)                                       # True: w đúng là n
 ```
 
 Dữ liệu nằm trong file CSV thì đọc bằng `doc("ten_file.csv")`, cũng import từ `hoi_quy_chinh_xac`.
+
+### M6 – Đối chiếu với float và kiểm tra khi đổi thang
+
+```bash
+python3 -m hoi_quy_chinh_xac.doi_chieu_float
+python3 -m hoi_quy_chinh_xac.doi_chieu_chuan_hoa
+```
+
+Hai lệnh đọc các file CSV trong `hoi_quy_chinh_xac/du_lieu/`. Khi chưa có file, cả hai dùng ví dụ 4 điểm của `main.py`. Có thể thêm một hoặc nhiều đường dẫn CSV sau tên mô-đun, chẳng hạn `examples/sample.csv`. Cột cuối là `y`. Chương trình bỏ qua bộ thiếu hạng vì hệ số hồi quy khi đó không duy nhất.
+
+- `doi_chieu_float` giải cùng bài toán hai lần bằng `Fraction` và `float`, rồi in hai bộ hệ số cùng độ lệch tuyệt đối của từng hệ số.
+- `doi_chieu_chuan_hoa` đưa mỗi cột đầu vào về khoảng [0, 1] bằng công thức `zⱼ = (xⱼ − aⱼ) / sⱼ`, với `aⱼ = min(xⱼ)` và `sⱼ = max(xⱼ) − aⱼ`. Cột `y` giữ nguyên. Sau khi hồi quy trên các cột `zⱼ`, chương trình đổi hệ số về thang gốc bằng `wⱼ = bⱼ / sⱼ` và `w₀ = b₀ − Σ aⱼwⱼ` rồi so với kết quả ban đầu.
+
+Cả hai lệnh còn in độ lệch dự đoán lớn nhất trên các điểm gốc và chênh lệch tuyệt đối của tổng bình phương sai số (SSE). Để đo được cả sai số rất nhỏ, chương trình dùng `Fraction` để giữ đúng giá trị nhị phân của từng hệ số `float` trước khi tính các độ lệch. Các độ lệch chỉ được làm tròn khi in.
+
+| So sánh trên ví dụ 4 điểm | Độ lệch hệ số lớn nhất |
+|---|---:|
+| `float` so với `Fraction` trên dữ liệu gốc | `3.552714e-16` |
+| `Fraction` trước và sau chuẩn hóa | `0` |
+| `float` trước và sau chuẩn hóa | `2.220446e-16` |
+
+Hai lần tính bằng `Fraction` đều cho `w₀ = w₁ = 9/10`. Với dữ liệu khác, hai lần tính bằng `float` cũng có thể trùng nhau.
 
 ## Cấu trúc dự án
 
@@ -81,10 +103,10 @@ hoi_quy_chinh_xac/
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
-| `doi_chieu_float.py` | rỗng, chờ code | 
-| `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
+| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 14:46) |
+| `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 14:46) |
 | `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 12:20) | 
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 14:46) |
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
@@ -122,7 +144,7 @@ Ngoài từng file, CI còn kiểm danh sách khoá file, test của bản tham 
 
 ### Đặc tả từng file
 
-Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc tả. Dữ liệu và kết quả đều là `Fraction`.
+Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc tả. Lõi hồi quy dùng `Fraction` cho dữ liệu và kết quả. Riêng M6 dùng thêm `float` để đối chiếu.
 
 | File | Phải có |
 |---|---|
