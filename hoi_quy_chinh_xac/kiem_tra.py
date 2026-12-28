@@ -6,6 +6,7 @@ Chạy test:                         python3 -m pytest
 Pytest tự tìm mọi hàm tên test_... trong file này và chạy từng hàm.
 Test nào sai thì chỉ test đó báo đỏ, các test còn lại vẫn chạy tiếp.
 """
+import csv
 import subprocess
 import sys
 from fractions import Fraction as F
@@ -127,11 +128,44 @@ def test_kiem_chung_w_thua_phan_tu():
     assert isinstance(loi, AssertionError), "kiem_chung: w thừa phần tử phải báo lỗi"
 
 
+def test_kiem_chung_w_thieu_phan_tu():
+    for w in ([], [F(9, 10)]):
+        assert isinstance(bat_loi(kiem_chung, BON_DIEM, w), AssertionError)
+
+
+def test_kiem_chung_chuoi_va_so_bieu_dien_chinh_xac():
+    rows = [["0", "1/2"], ["1", "0.75"], ["2", "1"]]
+    assert kiem_chung(rows, ["0.5", "1/4"]) is True
+    assert kiem_chung(rows, [0.5, 0.25]) is True
+
+
+def test_kiem_chung_chi_co_he_so_chan():
+    # Khi không có biến giải thích, nghiệm là trung bình của y.
+    rows = [[1], [2], [4]]
+    assert kiem_chung(rows, [F(7, 3)]) is True
+    assert kiem_chung(rows, [2]) is False
+
+
+def test_kiem_chung_tung_cot_khi_co_nhieu_bien():
+    # y = 1 + 2·x1 − 3·x2 + x1·x2. Phần dư khác 0 nhưng trực giao với cả ba cột.
+    rows = [[-1, -1, 3], [-1, 1, -5], [1, -1, 5], [1, 1, 1]]
+    assert kiem_chung(rows, [1, 2, -3]) is True
+
+    # Ba cột trực giao nên mỗi lần đổi một hệ số chỉ một phần tử của Xᵀe khác 0.
+    lech = F(1, 10**30)
+    assert kiem_chung(rows, [1 + lech, 2, -3]) is False
+    assert kiem_chung(rows, [1, 2 + lech, -3]) is False
+    assert kiem_chung(rows, [1, 2, -3 + lech]) is False
+    # Xᵀe = [4·lech, −4·lech, 0]. Tổng bằng 0 nhưng hai thành phần khác 0.
+    assert kiem_chung(rows, [1 + lech, 2 - lech, -3]) is False
+
+
 # 12) Hai nghiệm khác nhau cùng tối ưu khi x trùng với cột hệ số chặn
 def test_hai_nghiem_cung_toi_uu():
     trung_cot = [[1, 2], [1, 4]]
     assert kiem_chung(trung_cot, [3, 0]) is True, "kiem_chung: [3, 0] cũng là nghiệm tối ưu"
     assert kiem_chung(trung_cot, [2, 1]) is True, "kiem_chung: [2, 1] cũng là nghiệm tối ưu"
+    assert kiem_chung(trung_cot, [2, 0]) is False, "kiem_chung: dự đoán 2 khác trung bình 3"
     assert du_hang_cot(trung_cot) is False, "du_hang_cot: nghiệm không duy nhất phải trả False"
 
 
@@ -172,6 +206,17 @@ def test_doc_bo_dong_trong(tmp_path):
     tep = tmp_path / "a.csv"
     tep.write_text("x,y\n0.1,1/3\n\n,\n2,-3\n", encoding="utf-8")
     assert doc(tep) == [[F(1, 10), F(1, 3)], [F(2), F(-3)]], "doc: không bỏ dòng trống"
+
+
+def test_doc_dong_trong_truoc_tieu_de(tmp_path):
+    tep = tmp_path / "a.csv"
+    noi_dung = "\n  \t\n,,\nx,y\n0,1/3\n"
+    tep.write_text(noi_dung, encoding="utf-8-sig")
+    assert doc(tep) == [[F(0), F(1, 3)]]
+
+    tep.write_text(noi_dung + "1,999,3\n", encoding="utf-8-sig")
+    loi = bat_loi(doc, tep)
+    assert isinstance(loi, ValueError) and "dòng 6" in str(loi)
 
 
 # 18) Hàng thừa cột phải báo lỗi kèm đúng số dòng, tính cả dòng trống
@@ -220,6 +265,64 @@ def test_kiem_tra_tep_file_sach(tmp_path):
     assert kiem_tra_tep(tep) == [], "kiem_tra_tep: file sạch mà vẫn báo vi phạm"
 
 
+def test_kiem_tra_tep_import_tuong_doi_va_import_dong(tmp_path):
+    tep = tmp_path / "import_sai.py"
+    for ma in (
+        "from . import giai_he",
+        "exec('import numpy')",
+        "from ..ngoai import ham",
+        "import csv, pytest as pt",
+        "__import__('numpy.linalg')",
+        "from importlib import __import__ as nap\nnap('pytest')",
+        "import importlib as il\nil.import_module('giai_he')",
+        "from importlib import import_module as nap\nnap(name='pytest')",
+        "nap = __import__\nnap(ten_chua_biet)",
+    ):
+        tep.write_text(ma, encoding="utf-8")
+        loi = kiem_tra_tep(tep)
+        assert len(loi) == 1 and loi[0].startswith(f"dòng {len(ma.splitlines())}:"), ma
+
+
+def test_kiem_tra_tep_ham_cam_qua_bi_danh(tmp_path):
+    tep = tmp_path / "bi_danh.py"
+    for ma in (
+        "import builtins as b\nb.dict()",
+        "from builtins import set as S\nS()",
+        "D: type = dict\nD()",
+        "S, F = set, frozenset\nF()",
+        "dict.fromkeys('abc')",
+        "import builtins as b\nvars(b)['set']()",
+        "eval('frozenset()')",
+        "__builtins__['dict']()",
+        "getattr(__import__('builtins'), 'set')()",
+        "(tao := set)()",
+    ):
+        tep.write_text(ma, encoding="utf-8")
+        assert len(kiem_tra_tep(tep)) == 1, ma
+
+
+def test_kiem_tra_tep_khong_bat_nham_ten(tmp_path):
+    tep = tmp_path / "sach.py"
+    tep.write_text(
+        "import builtins as b\n"
+        "from importlib import import_module as nap\n"
+        "nap('fractions')\n"
+        "def dat(b):\n    b.set()\n"
+        "tao = dict\ntao = list\ntao()\n"
+        "b.hash('dict()')  # import pytest\n", encoding="utf-8")
+    assert kiem_tra_tep(tep) == []
+
+
+def test_kiem_tra_tep_bao_dung_dong_va_thu_tu(tmp_path):
+    tep = tmp_path / "nhieu_loi.py"
+    tep.write_text(
+        "for x in xs:\n    pass\nelse:\n    elsewhere = 1\n"
+        "try:\n    pass\nexcept ValueError:\n    pass\nelse:\n    pass\n"
+        "s = [x for x in xs if x]\n"
+        "match s:\n    case _: pass\n", encoding="utf-8")
+    assert [loi.split(":")[0] for loi in kiem_tra_tep(tep)] == ["dòng 3", "dòng 9", "dòng 11", "dòng 12"]
+
+
 # ---------- main.py ----------
 # capsys và monkeypatch cũng có sẵn trong Pytest: capsys đọc lại những gì chương trình đã in,
 # monkeypatch thay tạm một hàm trong lúc test.
@@ -243,6 +346,40 @@ def test_main_file_hong_khong_lam_dung(tmp_path, capsys):
         chua_dat = main.chay([hong, tot])
         assert "hong.csv" in chua_dat, f"main: không báo lỗi với file {noi_dung!r}"
         assert "tot.csv" not in chua_dat and "[1, 2, -3]" in capsys.readouterr().out, "main: file sau phải được giải"
+
+
+def test_main_csv_o_qua_dai(tmp_path, capsys):
+    hong, tot = tmp_path / "hong.csv", tmp_path / "tot.csv"
+    hong.write_text("x,y\n1,123456789\n", encoding="utf-8")
+    tot.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    gioi_han_cu = csv.field_size_limit(8)
+    try:
+        assert main.chay([hong, tot]) == ["hong.csv"]
+    finally:
+        csv.field_size_limit(gioi_han_cu)
+    assert "[9/10, 9/10]" in capsys.readouterr().out
+
+
+def test_main_csv_thieu_ngoac_kep(tmp_path):
+    hong, tot = tmp_path / "hong.csv", tmp_path / "tot.csv"
+    hong.write_text('x,y\n0,1\n1,"2\n', encoding="utf-8")
+    tot.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    kq = subprocess.run([sys.executable, "-m", "hoi_quy_chinh_xac.main", str(hong), str(tot)],
+                        capture_output=True, text=True, timeout=30)
+    assert kq.returncode == 1 and "hong.csv" in kq.stderr and "tot.csv" not in kq.stderr
+    assert "[9/10, 9/10]" in kq.stdout and "Traceback" not in kq.stderr
+
+
+def test_main_loi_dinh_dang_khong_in_do_nghiem(tmp_path, capsys, monkeypatch):
+    def so_qua_dai(w):
+        raise ValueError("Số quá dài")
+
+    tep = tmp_path / "a.csv"
+    tep.write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    monkeypatch.setattr(main, "mo_ta_mo_hinh", so_qua_dai)
+    assert main.chay_mot_tep(tep) is False
+    da_in = capsys.readouterr().out
+    assert "Số quá dài" in da_in and "Nghiệm w" not in da_in
 
 
 # 25) Bộ thiếu hạng không phải lỗi, nhưng không được in nghiệm
