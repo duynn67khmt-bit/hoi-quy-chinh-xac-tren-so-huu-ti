@@ -62,7 +62,11 @@ runs:
     - name: Chạy mọi test bằng Pytest
       shell: bash
       run: |
+        kq="$RUNNER_TEMP/ket_qua_test.txt"
         case "$RUNNER_OS" in
-          Linux) xvfb-run -a python -m pytest -v -rs ;;
-          *) python -m pytest -v -rs ;;
+          Linux) xvfb-run -a python -m pytest -v -rs | tee "$kq" ;;
+          *) python -m pytest -v -rs | tee "$kq" ;;
         esac
+        # Thiếu Z3 hoặc không mở được cửa sổ thì test tự bỏ qua, nên phải soát lại là chúng đã chạy thật.
+        grep -q "test_z3_bon_diem_unsat PASSED" "$kq"
+        grep -q "test_cua_so_that_nhan_du_cac_phim PASSED" "$kq"

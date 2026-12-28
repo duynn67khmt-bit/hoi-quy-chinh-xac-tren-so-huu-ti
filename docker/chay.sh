@@ -14,8 +14,9 @@ case "$1" in
   bao-cao)
     exec python -m hoi_quy_chinh_xac.main ;;
   test)
+    shift
     man_hinh_ao
-    exec python -m pytest ;;
+    exec python -m pytest "$@" ;;
   giao-dien)
     man_hinh_ao
     matchbox-window-manager -use_titlebar no &
