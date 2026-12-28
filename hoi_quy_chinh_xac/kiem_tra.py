@@ -12,6 +12,8 @@ import sys
 from fractions import Fraction as F
 
 from hoi_quy_chinh_xac import main
+from hoi_quy_chinh_xac import doi_chieu_float as dc
+from hoi_quy_chinh_xac import doi_chieu_chuan_hoa as ch
 from hoi_quy_chinh_xac.doi_chieu_float import do_lech, hoi_quy_float
 from hoi_quy_chinh_xac.doi_chieu_chuan_hoa import chuan_hoa, ve_thang_goc
 from hoi_quy_chinh_xac.giai_he import giai
@@ -430,6 +432,7 @@ def test_do_lech_khong_lam_tron_mat_sai_so():
     q = F(1, 10)
     d = F(1, 5 * 2**55)
     assert do_lech([[q]], [q], [0.1]) == ([d], d, d**2)
+    assert do_lech([[q]], [0.1], [q]) == ([d], d, d**2)
 
 
 def test_chuan_hoa_nhieu_bien_co_moc_khac_khong():
@@ -442,6 +445,7 @@ def test_chuan_hoa_nhieu_bien_co_moc_khac_khong():
     w = ve_thang_goc(hoi_quy(z), moc, khoang)
     assert all(isinstance(v, F) for v in w)
     assert w == hoi_quy(rows) == [1, 2, -3]
+    assert max(abs(a - b) for a, b in zip(hoi_quy_float(rows), w, strict=True)) < 1e-14
     assert kiem_chung(rows, w) is True
 
 
@@ -492,6 +496,144 @@ def test_doi_chieu_csv_tiep_tuc_sau_tep_hong(tmp_path, monkeypatch):
         assert "Thiếu hạng" in kq.stdout and "tot.csv" in kq.stdout
         assert "Fraction" in kq.stdout and "float" in kq.stdout and "9/10" in kq.stdout
         assert "Độ lệch SSE" in kq.stdout
+
+
+def test_in_nghiem_sse_va_kiem_chung(capsys):
+    dc.doi_chieu_float(BON_DIEM)
+    bao_cao = capsys.readouterr().out
+    moc, tho = bao_cao.split("float thô")
+    assert "w0 = 9/10" in moc and "w1 = 9/10" in moc
+    assert "SSE = 7/10" in moc and "kiem_chung = True" in moc
+    assert "SSE ≈ 0.7" in tho and "kiem_chung = False" in tho
+    assert "3.552714e-16" in tho and "1.998401e-16" in tho and "2.120064e-31" in tho
+
+
+def test_float_mat_chot_van_in_nghiem_chinh_xac_va_thu_chuan_hoa(capsys):
+    rows = [[10**9 + x, y] for x, y in BON_DIEM]
+    for ham in (dc.doi_chieu_float, ch.doi_chieu_chuan_hoa):
+        ham(rows)
+        bao_cao = capsys.readouterr().out
+        assert "w0 = -8999999991/10" in bao_cao and "w1 = 9/10" in bao_cao
+        assert "SSE = 7/10" in bao_cao and "kiem_chung = True" in bao_cao
+        assert "float thô không giải được" in bao_cao and "chốt bằng 0" in bao_cao
+    assert "float sau chuẩn hóa so với Fraction" in bao_cao
+    assert "0.8999999999999999" in bao_cao
+
+
+def test_bac_ba_theo_nam_lay_fraction_lam_moc(capsys):
+    rows = dc.vi_du_bac_ba()
+    assert [r[:3] for r in rows] == [[x, x**2, x**3] for x in range(2000, 2026)]
+    w = hoi_quy(rows)
+    assert w[0] == 3548650 and kiem_chung(rows, w)
+    z, m, s = chuan_hoa(rows)
+    assert ve_thang_goc(hoi_quy(z), m, s) == w
+    tho = hoi_quy_float(rows)
+    zf, mf, sf = chuan_hoa(rows, float)
+    sau = ve_thang_goc(hoi_quy_float(zf), mf, sf)
+    assert round(tho[0]) == 2258631 and round(sau[0]) == 3549067
+    assert 0.36 < abs(tho[0] / w[0] - 1) < 0.37
+    assert 0.00011 < abs(sau[0] / w[0] - 1) < 0.00012
+    ch.doi_chieu_chuan_hoa(rows)
+    bao_cao = capsys.readouterr().out
+    moc, ket_qua = bao_cao.split("float thô so với Fraction")
+    truoc, sau_in = ket_qua.split("float sau chuẩn hóa so với Fraction")
+    assert "w0 = 3548650" in moc and "Fraction trùng tuyệt đối" in moc
+    assert "2258630." in truoc and "36.35240%" in truoc
+    assert "3549067." in sau_in and "0.01175760%" in sau_in
+    assert bao_cao.count("kiem_chung = False") == 2
+    assert "SSE ≈ 0.07037362" in truoc and "SSE ≈ 7.361785e-9" in sau_in
+
+
+def test_tong_float_on_dinh_khi_cac_so_lon_triet_tieu():
+    assert hoi_quy_float([[10**16], [1], [-10**16]]) == [1 / 3]
+    # Nếu cộng lần lượt bằng float, 10**16 + 1 sẽ mất phần đơn vị.
+    w = ve_thang_goc([2.0, 1.0, 1.0, 1.0], [1e16, 1.0, -1e16], [1.0] * 3)
+    assert w == [1.0] * 4
+    q = F(1, 3)
+    wq = ve_thang_goc([F(1), q, q, q], [F(10**16), F(1), F(-10**16)], [F(1)] * 3)
+    assert wq == [2 * q, q, q, q] and all(isinstance(x, F) for x in wq)
+
+
+def test_do_lech_co_dau_va_sse_cua_hai_nghiem_bat_ky(capsys):
+    rows = [[0, 0, 1], [2, -1, 3], [-4, 2, -6]]
+    a, b = [1, -2, 3], [-2, 0, 2]
+    # Chênh dự đoán lần lượt là 3, −2, 13. Hai SSE là 522 và 122.
+    assert do_lech(rows, a, b) == do_lech(rows, b, a) == ([3, 2, 1], 13, 400)
+    dc.in_doi_chieu(rows, a, b, "a", "b")
+    out = " ".join(capsys.readouterr().out.split())
+    assert "w1 0 2 100%" in out and "w2 2 1 33.33333%" in out
+    assert "Độ lệch hệ số lớn nhất = 3" in out
+    assert "Độ lệch dự đoán lớn nhất = 13" in out
+    assert "SSE = 122" in out and "Độ lệch SSE = 400" in out
+
+
+def test_m6_bao_loi_du_lieu_rong_va_lech_kich_thuoc():
+    for ham in (hoi_quy_float, chuan_hoa):
+        for rows in ([], [[]], [[1, 2], [3]]):
+            assert isinstance(bat_loi(ham, rows), ValueError)
+    loi = bat_loi(do_lech, [[1]], [1], [1, 2])
+    assert isinstance(loi, ValueError) and "số hệ số khác nhau (1 và 2)" in str(loi)
+    assert isinstance(bat_loi(ve_thang_goc, [1, 2, 3], [0], [1]), ValueError)
+    assert isinstance(bat_loi(ve_thang_goc, [1, 2], [0, 0], [1]), ValueError)
+
+
+def test_float_tran_khi_giai_he_huu_han():
+    x = F(1, 10**155)
+    loi = bat_loi(hoi_quy_float, [[x, 10**160], [-x, -10**160]])
+    assert isinstance(loi, ValueError) and "không hữu hạn" in str(loi)
+
+
+def test_bang_phan_so_dai_va_moc_bang_khong(capsys):
+    # Hệ số chặn bằng 0 nên không có sai số tương đối cho w0.
+    q = F(1, 10**400)
+    ch.doi_chieu_chuan_hoa([[0, 0], [1, q]])
+    out = capsys.readouterr().out
+    assert "không xác định" in out and "≈1e-400" in out
+    assert "1e-800" in out and "kiem_chung = False" in out
+    assert max(map(len, out.splitlines())) <= 80
+    assert str(q) not in out
+
+
+def test_float_tran_khi_doi_ve_thang_goc(capsys):
+    # Hệ số góc bằng 1 khi chuẩn hóa, nhưng bằng 10**310 trên thang gốc.
+    ch.doi_chieu_chuan_hoa([[0, 0], [F(1, 10**310), 1]])
+    out = capsys.readouterr().out
+    assert "w1 ≈ " in out and "Fraction trùng tuyệt đối" in out
+    assert "float sau chuẩn hóa không giải được" in out and "không hữu hạn sau quy đổi" in out
+
+
+def test_chuan_hoa_bat_nghiem_fraction_sai(monkeypatch):
+    monkeypatch.setattr(ch, "ve_thang_goc", lambda w, moc, khoang: [F(0), F(0)])
+    loi = bat_loi(ch.doi_chieu_chuan_hoa, BON_DIEM)
+    assert isinstance(loi, ValueError) and "không trùng" in str(loi)
+
+
+def test_chuan_hoa_that_bai_khi_float_khong_phan_biet_duoc_x(capsys):
+    rows = [[2**58 + x, y] for x, y in BON_DIEM]
+    ch.doi_chieu_chuan_hoa(rows)
+    out = capsys.readouterr().out
+    assert "Fraction trùng tuyệt đối" in out
+    assert "float thô không giải được" in out
+    assert "float sau chuẩn hóa không giải được" in out and "khoảng biến thiên bằng 0" in out
+
+
+def test_m6_chon_vi_du_va_doc_csv_theo_thu_tu(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["doi_chieu_float.py"])
+    monkeypatch.setattr(dc, "THU_MUC", str(tmp_path))
+    assert dc.chay(dc.doi_chieu_float) == 0
+    out = capsys.readouterr().out
+    assert "vi_du_4_diem.csv" in out and "bac_3_theo_nam.csv" in out and "x_lon.csv" in out
+    assert "w0 = 3548650" in out and "w0 = -8999999991/10" in out
+    assert "float thô không giải được" in out and max(map(len, out.splitlines())) <= 80
+    thu_muc = tmp_path / "du_lieu"
+    thu_muc.mkdir()
+    (thu_muc / "b.csv").write_text("x,y\n1,2\n1,4\n", encoding="utf-8")
+    (thu_muc / "a.csv").write_text("x,y\n-1,-1\n1,3\n", encoding="utf-8")
+    assert dc.chay(ch.doi_chieu_chuan_hoa) == 0
+    out = capsys.readouterr().out
+    assert out.index("a.csv") < out.index("b.csv") and "vi_du_4_diem" not in out
+    assert out.count("kiem_chung = True") == 4 and "Thiếu hạng" in out
+    assert "SSE = 0" in out and "kiem_chung = False" not in out
 
 
 # Gõ `python3 kiem_tra.py` vẫn được: dòng này gọi Pytest chạy chính file này.

@@ -2,10 +2,13 @@
 
     python3 -m hoi_quy_chinh_xac.doi_chieu_chuan_hoa [a.csv b.csv ...]
 """
+import math
 import sys
 from fractions import Fraction
 
-from hoi_quy_chinh_xac.doi_chieu_float import bao_loi, chay, hoi_quy_float, in_doi_chieu
+from hoi_quy_chinh_xac.doi_chieu_float import (
+    bao_loi, chay, hoi_quy_float, in_doi_chieu, in_moc, so_gon, thu_float,
+)
 from hoi_quy_chinh_xac.hoi_quy import chuyen_vi, hoi_quy
 
 
@@ -29,29 +32,34 @@ def chuan_hoa(rows, kieu=Fraction):
 def ve_thang_goc(w, moc, khoang):
     """Thay zⱼ vào mô hình, chia từng hệ số cho khoảng và điều chỉnh hệ số chặn."""
     he_so = [b / s for b, s in zip(w[1:], khoang, strict=True)]
-    chan = w[0] - sum(a * b for a, b in zip(moc, he_so, strict=True))
+    # sum(float) đổi thuật toán từ Python 3.12. Giữ tổng Fraction hoàn toàn chính xác.
+    tong = isinstance(w[0], float) and math.fsum or sum
+    chan = w[0] - tong(a * b for a, b in zip(moc, he_so, strict=True))
     return [chan, *he_so]
 
 
+def _float_chuan_hoa(rows):
+    """Tính cả mốc, khoảng, nghiệm và phép quy đổi bằng float."""
+    z_f, moc_f, khoang_f = chuan_hoa(rows, float)
+    w = ve_thang_goc(hoi_quy_float(z_f), moc_f, khoang_f)
+    all(map(math.isfinite, w)) or bao_loi("Hệ số float không hữu hạn sau quy đổi")
+    return w
+
+
 def doi_chieu_chuan_hoa(rows):
-    """Huấn luyện lại trên dữ liệu đã đổi thang, rồi so sánh trên thang gốc."""
+    """So từng nghiệm với cùng một mốc Fraction trên thang gốc."""
+    goc = in_moc(rows)
     z, moc, khoang = chuan_hoa(rows)
     for j, (a, s) in enumerate(zip(moc, khoang, strict=True), start=1):
-        print(f"  z{j} = (x{j} − ({a})) / ({s})")
+        print(f"  z{j} = (x{j} − ({so_gon(a)})) / ({so_gon(s)})")
 
-    goc = hoi_quy(rows)
     quy_doi = ve_thang_goc(hoi_quy(z), moc, khoang)
-    print("Fraction")
-    in_doi_chieu(rows, goc, quy_doi, "Gốc", "Sau quy đổi")
+    in_doi_chieu(rows, goc, quy_doi, "Fraction", "Fraction sau chuẩn hóa")
     goc != quy_doi and bao_loi("Hệ số Fraction sau quy đổi không trùng với nghiệm gốc")
     print("  Fraction trùng tuyệt đối.")
 
-    # Tính lại cả min, max và phép chia bằng float để đo sai số của toàn bộ quá trình.
-    z_f, moc_f, khoang_f = chuan_hoa(rows, float)
-    goc_f = hoi_quy_float(rows)
-    quy_doi_f = ve_thang_goc(hoi_quy_float(z_f), moc_f, khoang_f)
-    print("float")
-    in_doi_chieu(rows, goc_f, quy_doi_f, "Gốc", "Sau quy đổi")
+    thu_float(rows, goc, hoi_quy_float, "float thô")
+    thu_float(rows, goc, _float_chuan_hoa, "float sau chuẩn hóa")
 
 
 __name__ == "__main__" and sys.exit(chay(doi_chieu_chuan_hoa))
