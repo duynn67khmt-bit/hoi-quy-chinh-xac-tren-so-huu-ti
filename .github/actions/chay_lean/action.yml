@@ -1,0 +1,52 @@
+name: Lean 4 kiểm chứng minh
+description: Cài Lean, kiểm ví dụ 4 điểm rồi chạy test_lean.py. Dùng chung cho Linux, Windows và macOS.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.14"
+
+    # elan đọc lean/lean-toolchain rồi tải đúng phiên bản Lean ghi trong đó.
+    - name: Cài Lean
+      shell: bash
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)   ten=elan-x86_64-unknown-linux-gnu.tar.gz; ma=797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4 ;;
+          Windows-X64) ten=elan-x86_64-pc-windows-msvc.zip;      ma=299606d5465efeb44be5601366c4867e668ca0bad96cf3d4e25654f8e271853c ;;
+          macOS-ARM64) ten=elan-aarch64-apple-darwin.tar.gz;     ma=168e74a381e01c4d6d322f04dc72ab08fec416cbfb3aaa7805f209231f61acf6 ;;
+          macOS-X64)   ten=elan-x86_64-apple-darwin.tar.gz;      ma=bc2d0b6e303237480fe03080469f758748775a3f84d84c979e6ecce0517f425e ;;
+        esac
+        cd "$RUNNER_TEMP"
+        curl -sSfL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 180 -o "$ten" "https://github.com/leanprover/elan/releases/download/v4.5.0/$ten"
+        python - "$ten" "$ma" <<'PY'
+        import hashlib, shutil, sys
+        ten, ma = sys.argv[1:]
+        assert hashlib.sha256(open(ten, "rb").read()).hexdigest() == ma, "sai mã SHA-256 của elan"
+        shutil.unpack_archive(ten, "elan")
+        PY
+        chmod +x elan/elan-init*
+        ./elan/elan-init* -y --default-toolchain none
+        export PATH="$HOME/.elan/bin:$PATH"
+        case "$RUNNER_OS" in
+          Windows) cygpath -w "$HOME/.elan/bin" >> "$GITHUB_PATH" ;;
+          *) echo "$HOME/.elan/bin" >> "$GITHUB_PATH" ;;
+        esac
+        cd "$GITHUB_WORKSPACE/hoi_quy_chinh_xac/lean"
+        for lan in 1 2 3; do elan toolchain install "$(cat lean-toolchain)" && break; sleep 10; done
+        lean --version
+
+    - name: Cài thư viện và Pytest
+      shell: bash
+      run: python -m pip install -e ".[test]"
+
+    - name: Lean kiểm ví dụ 4 điểm
+      shell: bash
+      run: python -m hoi_quy_chinh_xac.sinh_lean
+
+    - uses: ./.github/actions/tai_nist
+
+    - name: Test
+      shell: bash
+      run: python -m pytest -v -rs hoi_quy_chinh_xac/test_lean.py

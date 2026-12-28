@@ -1,0 +1,72 @@
+name: Chạy test trên một máy
+description: Cài Python, Z3 và gói của nhóm, rồi chấm từng file và chạy mọi test. Dùng chung cho Windows, macOS và Linux.
+
+inputs:
+  python:
+    description: Phiên bản Python
+    required: true
+  nist:
+    description: Đặt "true" để tải số liệu NIST và chạy cả ba test đối chiếu với NIST
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python }}
+
+    # Cùng phiên bản với z3/ket_qua.txt trên mọi máy. Mã SHA-256 giữ cho file tải về không bị tráo.
+    - name: Cài Z3 4.13.3
+      shell: bash
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)   ten=z3-4.13.3-x64-glibc-2.35;   ma=32c7377026733c9d7b33c21cd77a68f50ba682367207b031a6bfd80140a8722f ;;
+          Windows-X64) ten=z3-4.13.3-x64-win;          ma=014e313f5aa414c48f36620a32eced705002fdc8c840ed8a1b51f186f0da0348 ;;
+          macOS-X64)   ten=z3-4.13.3-x64-osx-13.7;     ma=8d4103854c0b7a59a27ae206d5d0f0fca48b65dbbe4fd1c13eed396d75da092f ;;
+          macOS-ARM64) ten=z3-4.13.3-arm64-osx-13.7;   ma=2b2c6e23ff5488722bc93002e04c6d6f60d621af9d345f2e05a8691b40280e53 ;;
+        esac
+        cd "$RUNNER_TEMP"
+        curl -sSfL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 180 -o z3.zip "https://github.com/Z3Prover/z3/releases/download/z3-4.13.3/$ten.zip"
+        python - "$ma" <<'PY'
+        import hashlib, shutil, sys
+        assert hashlib.sha256(open("z3.zip", "rb").read()).hexdigest() == sys.argv[1], "sai mã SHA-256 của Z3"
+        shutil.unpack_archive("z3.zip", ".")
+        PY
+        chmod +x "$ten"/bin/z3*
+        python -c "import os, sys; print(os.path.abspath(sys.argv[1]))" "$ten/bin" >> "$GITHUB_PATH"
+
+    # Không dùng -e, để kiểm luôn gói đã đóng có đủ file.
+    - name: Đóng gói và cài thư viện bằng pip, kèm Pytest
+      shell: bash
+      run: python -m pip install ".[test]"
+
+    - if: inputs.nist == 'true'
+      uses: ./.github/actions/tai_nist
+
+    - name: Phiên bản công cụ
+      shell: bash
+      run: |
+        python -VV && z3 --version && python -m pytest --version
+        python -c "import tkinter; print('Tk', tkinter.Tcl().call('info', 'patchlevel'))"
+
+    - name: Dùng thử thư viện từ ngoài repo
+      shell: bash
+      run: cd "$RUNNER_TEMP" && python -m hoi_quy_chinh_xac.main
+
+    - name: Chấm (bảng kết quả ở trang Summary của lần chạy)
+      shell: bash
+      run: python cong_cu/cham.py
+
+    # Windows và macOS mở cửa sổ thật. Linux mở trên màn hình ảo xvfb có sẵn trong máy của GitHub.
+    - name: Chạy mọi test bằng Pytest
+      shell: bash
+      run: |
+        kq="$RUNNER_TEMP/ket_qua_test.txt"
+        case "$RUNNER_OS" in
+          Linux) xvfb-run -a python -m pytest -v -rs | tee "$kq" ;;
+          *) python -m pytest -v -rs | tee "$kq" ;;
+        esac
+        # Thiếu Z3 hoặc không mở được cửa sổ thì test tự bỏ qua, nên phải soát lại là chúng đã chạy thật.
+        grep -q "test_z3_bon_diem_unsat PASSED" "$kq"
+        grep -q "test_cua_so_that_nhan_du_cac_phim PASSED" "$kq"

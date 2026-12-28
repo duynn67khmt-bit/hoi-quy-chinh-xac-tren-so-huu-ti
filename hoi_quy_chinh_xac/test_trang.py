@@ -176,10 +176,26 @@ def test_chi_nhan_ket_qua_may_kiem_khi_ma_con_khop(tmp_path):
 
 
 def ghi_chung_minh(thu_muc, ten, noi_dung, dong_ket_qua):
-    thu_muc.mkdir()
+    thu_muc.mkdir(exist_ok=True)
     (thu_muc / ten).write_text(noi_dung, encoding="utf-8")
     ma = hashlib.sha256(noi_dung.encode("utf-8")).hexdigest()
     (thu_muc / "ket_qua.txt").write_text("\n".join([f"File: {ten}", f"SHA-256: {ma}", *dong_ket_qua, ""]), encoding="utf-8")
+
+
+def test_cau_tra_loi_khac_mong_doi_thi_hien_mau_do(tmp_path):
+    """Z3 trả sat nghĩa là có nghiệm tốt hơn, không được hiện màu xanh như unsat."""
+    for thu_muc, ten, dung, sai in (("z3", "toi_uu.smt2", "unsat", "sat"), ("lean", "ToiUu.lean", "biên dịch xong, không có sorryAx", "không đạt")):
+        for tra_loi, kieu in ((dung, "dung"), (sai, "sai"), ("unknown", "sai")):
+            ghi_chung_minh(tmp_path / thu_muc, ten, "x\n", ["Bản: 1", "Ngày chạy: 2026-12-28", f"Trả lời: {tra_loi}"])
+            chu, mau = tr.may_kiem(tmp_path / thu_muc / ten, tmp_path / thu_muc / "ket_qua.txt")
+            assert chu.startswith(tra_loi) and mau == kieu, tra_loi
+
+
+def test_trang_giup_ghi_dung_phim_cua_tung_may(monkeypatch):
+    for mac, phim, khong in ((True, ("Cmd + và −", "Ctrl Cmd F"), "F11"), (False, ("Ctrl + và −", "F11"), "Cmd")):
+        monkeypatch.setattr(tr, "MAC", mac)
+        chu = tr.chu(tr.trang_giup(100))
+        assert all(p in chu for p in phim) and khong not in chu
 
 
 def test_trang_z3_va_lean_dan_nguyen_van_file_kem_ket_qua(tmp_path, monkeypatch):

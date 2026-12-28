@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Hồi quy chính xác trên số hữu tỉ</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0C0C0C; }
+  p { margin: 0; padding: 2em; color: #EDEDED; font: 18px/1.6 monospace; }
+</style>
+<body>
+<script type="module">
+  // Trang này chỉ nối trình duyệt với màn hình ảo trong container. Mọi phím và chuột đi thẳng vào cửa sổ.
+  import RFB from "./core/rfb.js";
+  const man = new RFB(document.body, `ws://${location.host}/websockify`);
+  man.resizeSession = true;   // kéo rộng trình duyệt thì cửa sổ rộng theo
+  man.background = "#0C0C0C";
+  man.addEventListener("connect", () => man.focus());
+  man.addEventListener("disconnect", () => {
+    document.body.innerHTML = "<p>Cửa sổ đã đóng. Muốn mở lại thì chạy lại lệnh docker rồi tải lại trang này.</p>";
+  });
+</script>

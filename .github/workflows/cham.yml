@@ -4,52 +4,28 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Đẩy thêm commit thì bỏ lần chạy cũ của cùng nhánh.
+concurrency:
+  group: cham-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   cham:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    name: Linux, Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.14"]   # cũ nhất được hỗ trợ và mới nhất
+    runs-on: ubuntu-26.04          # ghi rõ phiên bản, vì "latest" có lúc đổi sang máy mới mà không báo
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-
-      # python3-tk và xvfb (màn hình ảo) để mở thử cửa sổ của giao_dien.py.
-      - name: Cài Z3, tkinter và màn hình ảo
-        run: sudo apt-get update -q && sudo apt-get install -y -q z3 python3-tk xvfb fonts-liberation
-
-      # Python của Ubuntu không cho pip cài thẳng vào hệ thống, nên dùng môi trường ảo .venv.
-      # Dòng cuối làm cho `python3` ở mọi bước sau là Python trong .venv.
-      - name: Đóng gói và cài thư viện bằng pip, kèm Pytest
-        run: |
-          python3 -m venv .venv
-          .venv/bin/python3 -m pip install -e ".[test]"
-          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-
-      - name: Tải dữ liệu gốc NIST và đổi sang CSV
-        continue-on-error: true
-        run: |
-          goc=hoi_quy_chinh_xac/du_lieu/goc
-          mkdir -p "$goc"
-          for bo in Norris Longley Filip; do
-            curl --fail --silent --show-error --location --retry 3 --max-time 60 \
-              --output "$goc/$bo.dat" \
-              "https://www.itl.nist.gov/div898/strd/lls/data/LINKS/DATA/$bo.dat" \
-              || echo "::warning::Không tải được $bo.dat"
-          done
-          python3 -m hoi_quy_chinh_xac.doi_nist
-
-      - name: Phiên bản công cụ
-        run: python3 --version && z3 --version && python3 -m pytest --version
-
-      # Đứng ngoài repo, nên chỉ chạy được khi gói đã cài đúng bằng pip.
-      - name: Dùng thử thư viện từ ngoài repo
-        working-directory: ${{ runner.temp }}
-        run: python3 -m hoi_quy_chinh_xac.main
-
-      - name: Chấm (bảng kết quả ở trang Summary của lần chạy)
-        run: python3 cong_cu/cham.py
-
-      - name: Chạy mọi test bằng Pytest
-        run: xvfb-run -a python3 -m pytest -v
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/chay_test
+        with:
+          python: ${{ matrix.python }}
+          nist: "true"

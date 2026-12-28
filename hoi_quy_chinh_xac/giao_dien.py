@@ -51,7 +51,7 @@ CHU_KHO = "ếộựẵỳĐᵀ≈−·≥²⁹…─│┌┘"
 
 CACH_CAI = (
     ("win", "chạy lại bộ cài Python, chọn Modify rồi đánh dấu tcl/tk and IDLE"),
-    ("darwin", "brew install python-tk   (Python tải từ python.org thì đã có sẵn)"),
+    ("darwin", f"brew install python-tk@{sys.version_info[0]}.{sys.version_info[1]}   (Python tải từ python.org thì đã có sẵn)"),
     ("", "sudo apt install python3-tk   (Fedora: sudo dnf install python3-tkinter)"),
 )
 
@@ -103,12 +103,14 @@ class CuaSo:
         self.tkinter, self.goc, self.phien = tkinter, goc, phien
         self.he = goc.tk.call("tk", "windowingsystem")   # win32, aqua hoặc x11
         self.hen = self.noi = None
+        self.toan, self.khung = False, ""   # đang chiếu toàn màn hình hay không, và khung cửa sổ trước lúc chiếu
         self.cot, self.co_that, self.so_dong, self.khoang = 0, 0, 1, (0, 1)
         self.luc_xoa, self.lan_du = -1000, 0
         self._chon_phong()
         self._dung_khung()
         self._gan_phim()
         self._mo_vua_man_hinh()
+        self._tieu_de_den()
         self.lenh.focus_force()
 
     # ---------- Dựng ----------
@@ -181,6 +183,24 @@ class CuaSo:
         )
         self.lenh.pack(side="left", fill="x", expand=True)
 
+    def _tieu_de_den(self):
+        """Thanh tiêu đề đen theo cửa sổ. Máy không có chức năng này thì giữ màu mặc định."""
+        def macos():
+            self.goc.tk.call("::tk::unsupported::MacWindowStyle", "appearance", ".", "darkaqua")
+
+        def windows():
+            import ctypes
+            khung = ctypes.c_void_p(int(self.goc.wm_frame(), 16))
+            for so, muc in ((20, 1), (35, 0x0C0C0C)):   # 20: kiểu tối của Windows 10, 35: đúng màu nền, từ Windows 11
+                muc = ctypes.c_int(muc)
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(khung, so, ctypes.byref(muc), ctypes.sizeof(muc))
+
+        self.goc.update_idletasks()   # cửa sổ phải hiện ra rồi mới đổi được
+        try:
+            [macos, windows][self.he == "win32"]()
+        except (self.tkinter.TclError, ImportError, AttributeError, OSError):   # Linux và máy đời cũ
+            pass
+
     # ---------- Phím và chuột ----------
 
     def _gan(self, vat, su_kien, viec):
@@ -191,7 +211,7 @@ class CuaSo:
             pass
 
     def _gan_phim(self):
-        phien = self.phien
+        phien, mac = self.phien, self.he == "aqua"
         luon = lambda viec, *so: lambda _: self._lam(viec, *so)
         khi_trong = lambda viec: lambda _: self._trong() and self._lam(viec)
         phong = lambda them: lambda _: self._phong(them)
@@ -200,17 +220,27 @@ class CuaSo:
             ("<Key>", self._go_so), ("<Return>", self._gui), ("<KP_Enter>", self._gui),
             ("<Left>", khi_trong(phien.lui)), ("<Right>", khi_trong(phien.tiep)), ("<BackSpace>", self._xoa_lui),
             ("<Tab>", luon(phien.doi_bo, 1)), ("<Shift-Tab>", luon(phien.doi_bo, -1)), ("<ISO_Left_Tab>", luon(phien.doi_bo, -1)),
-            ("<Control-o>", luon(self._chon_tep)), ("<Control-O>", luon(self._chon_tep)),
             ("<Prior>", cuon(-1, "pages")), ("<Next>", cuon(1, "pages")),
-            ("<Control-plus>", phong(2)), ("<Control-equal>", phong(2)), ("<Control-KP_Add>", phong(2)),
-            ("<Control-minus>", phong(-2)), ("<Control-KP_Subtract>", phong(-2)), ("<Control-Key-0>", phong(0)),
             ("<F11>", self._doi_toan_man), ("<Escape>", self._thoat_bot), ("<<Copy>>", self._chep),
         ):
             self._gan(self.lenh, su_kien, viec)
 
+        to_hop = (
+            ("o", luon(self._chon_tep)), ("O", luon(self._chon_tep)),
+            ("plus", phong(2)), ("equal", phong(2)), ("KP_Add", phong(2)),
+            ("minus", phong(-2)), ("KP_Subtract", phong(-2)), ("Key-0", phong(0)),
+        )
+        dong = lambda *_: self.goc.destroy()
+        rieng_macos = (("w", dong), ("Control-f", self._doi_toan_man))   # macOS giữ F11 cho việc khác
+        for nut, cac_phim in (("Control", to_hop), ("Command", (to_hop + rieng_macos) * mac)):
+            for phim, viec in cac_phim:
+                self._gan(self.lenh, f"<{nut}-{phim}>", viec)
+        mac and self.goc.createcommand("tk::mac::Quit", dong)   # Cmd Q, và mục Quit trên thanh menu
+
         # Windows gửi sự kiện lăn tới ô đang giữ focus, máy khác gửi tới vùng dưới con chuột.
         for vat in (self.lenh, self.man, self.dau, self.bao, self.goi_y, self.goc):
             self._gan(vat, "<MouseWheel>", self._lan)
+            self._gan(vat, "<TouchpadScroll>", self._luot)
             self._gan(vat, "<Control-MouseWheel>", lambda sk: self._phong([-2, 2][sk.delta > 0]))
             for nut, chieu in ((4, -1), (5, 1)):   # Linux với Tk 8.6 coi bánh lăn là nút 4 và nút 5
                 self._gan(vat, f"<Button-{nut}>", cuon(3 * chieu, "units"))
@@ -311,14 +341,31 @@ class CuaSo:
         return self.goc.getboolean(self.goc.attributes("-fullscreen"))
 
     def _doi_toan_man(self, _=None):
-        """Vào toàn màn hình thì chữ to hết mức cho máy chiếu, ra thì về cỡ cũ."""
-        vao = not self._toan_man()
-        man_hinh = self.goc.winfo_screenwidth(), self.goc.winfo_screenheight()
-        self.co_cu = [self.co_cu, self.co][vao]
-        self.co = [self.co_cu, self._co_vua(*man_hinh, COT_IT_NHAT, DONG_CHIEU, CO_TO)][vao]
-        self.goc.attributes("-fullscreen", vao)
+        """Chỉ xin vào hoặc ra. Cỡ chữ đổi sau, khi cửa sổ đã đổi thật."""
+        self.goc.attributes("-fullscreen", not self._toan_man())
         self._hen_xep()
         return "break"
+
+    def _theo_toan_man(self):
+        """Nhìn trạng thái thật chứ không nhìn phím bấm: macOS chuyển mất cả giây, và còn vào được bằng nút xanh."""
+        vao = self._toan_man()
+        vua_doi, self.toan = vao != self.toan, vao
+        [self._giu_khung, [self._ra_toan_man, self._vao_toan_man][vao]][vua_doi]()
+
+    def _giu_khung(self):
+        """Nhớ khung cửa sổ lúc bình thường, để ra khỏi toàn màn hình thì về đúng chỗ."""
+        self.khung = [self.goc.geometry(), self.khung][self.toan]
+
+    def _vao_toan_man(self):
+        """Chữ to hết mức cho máy chiếu."""
+        man_hinh = self.goc.winfo_screenwidth(), self.goc.winfo_screenheight()
+        self.co_cu, self.co = self.co, self._co_vua(*man_hinh, COT_IT_NHAT, DONG_CHIEU, CO_TO)
+
+    def _ra_toan_man(self):
+        """Lúc ra, macOS thu cửa sổ về cỡ nhỏ nhất, còn Windows tạo khung mới có thanh tiêu đề trắng."""
+        self.co = self.co_cu
+        self.he == "aqua" and self.goc.geometry(self.khung)
+        self._tieu_de_den()
 
     def _hen_xep(self, _=None):
         """Kéo góc cửa sổ sinh ra hàng loạt sự kiện, chỉ xử lý cái cuối."""
@@ -328,6 +375,7 @@ class CuaSo:
     def _xep(self, rong):
         """Tính lại cỡ chữ và số cột cho bề rộng này. Chỉ vẽ khi số cột đổi, nên không tự gọi lại mãi."""
         self.hen = None
+        self._theo_toan_man()
         self._dat_co(self._co_vua(rong, math.inf, COT_IT_NHAT, 1, self.co))
         cot = (rong - 2 * LE) * 100 // self.chu.measure("0" * 100)
         cot != self.cot and self._ve(cot)
@@ -347,12 +395,18 @@ class CuaSo:
         self.lan_du -= so
         return self._cuon(so, "units")
 
+    def _luot(self, su_kien):
+        """Bàn di chuột trên Tk 9: 16 bit thấp là số điểm ảnh theo chiều dọc, có dấu. 16 bit cao là chiều ngang."""
+        doc = su_kien.delta & 0xFFFF
+        return self._cuon(2 * (doc & 0x8000) - doc, "pixels")
+
     def _bao_con_lai(self, *khoang):
         """Không có thanh cuộn nên phải nói rõ khi trang còn phần chưa hiện. Có thông báo thì nhường chỗ."""
         self.khoang = khoang or self.khoang   # Tk chỉ gọi khi khoảng đang hiện đổi, nên nhớ lại cho lần vẽ sau
         tren, duoi = map(float, self.khoang)
         con = math.ceil((1 - duoi) * self.so_dong - 0.01)
-        chu = [" hết trang  " * (tren > 0), f" còn {con} dòng, PageDown  "][con > 0]
+        phim = ["PageDown", "Fn ↓"][self.he == "aqua"]   # MacBook không có phím PageDown
+        chu = [" hết trang  " * (tren > 0), f" còn {con} dòng, {phim}  "][con > 0]
         self.con.configure(text=chu * (not self.phien.thong_bao))
 
     # ---------- Vẽ ----------

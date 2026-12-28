@@ -35,6 +35,10 @@ KHUNG = os.path.join(GOC, GOI)
 os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [GOC, os.environ.get("PYTHONPATH")]))
 # Pytest cắt cụt dòng báo lỗi theo bề rộng màn hình; đặt rộng để cột ghi chú hiện đủ lý do.
 os.environ["COLUMNS"] = "300"
+# Windows mặc định đọc ghi chữ theo bảng mã cũ, gặp tiếng Việt là lỗi. Ép UTF-8 cho máy chấm và mọi lệnh con.
+os.environ["PYTHONUTF8"] = "1"
+for luong in (sys.stdout, sys.stderr):
+    hasattr(luong, "reconfigure") and luong.reconfigure(encoding="utf-8")
 
 T = unittest.TestCase()
 T.longMessage = False
@@ -93,7 +97,7 @@ def z3(van_ban):
     with tempfile.TemporaryDirectory() as tm:
         tep = ghi(tm, "kiem.smt2", van_ban)
         try:
-            kq = subprocess.run(["z3", tep], capture_output=True, text=True, timeout=300)
+            kq = subprocess.run(["z3", tep], capture_output=True, encoding="utf-8", errors="replace", timeout=300)
         except FileNotFoundError as e:
             raise ThieuCongCu("máy này chưa cài Z3; CI có Z3 nên vẫn chấm") from e
     return kq.stdout.split()
@@ -127,7 +131,7 @@ def nap(ten):
 
 def chay(ten):
     """Chạy `python3 ten` trong hoi_quy_chinh_xac/, phải thoát với mã 0."""
-    kq = subprocess.run([sys.executable, ten], cwd=KHUNG, capture_output=True, text=True, timeout=300)
+    kq = subprocess.run([sys.executable, ten], cwd=KHUNG, capture_output=True, encoding="utf-8", errors="replace", timeout=300)
     T.assertEqual(kq.returncode, 0, f"thoát với mã {kq.returncode}: {' '.join(kq.stderr.split()[-40:])}")
 
 
@@ -154,7 +158,7 @@ def cham_init():
         "diem = [['0', '1'], ['1', '2'], ['2', '2'], ['3', '4']]\n"
         "print(*hoi_quy(diem), kiem_chung(diem, hoi_quy(diem)), du_hang_cot(diem))\n"
     )
-    kq = subprocess.run([sys.executable, "-c", lenh], cwd=GOC, capture_output=True, text=True, timeout=300)
+    kq = subprocess.run([sys.executable, "-c", lenh], cwd=GOC, capture_output=True, encoding="utf-8", errors="replace", timeout=300)
     T.assertEqual(kq.stdout.split(), ["9/10", "9/10", "True", "True"],
                   f"from {GOI} import doc, du_hang_cot, giai, hoi_quy, kiem_chung phải dùng được: "
                   + (kq.stderr.strip().splitlines() or [kq.stdout.strip()])[-1])
@@ -225,7 +229,7 @@ def cham_kiem_tra():
     except importlib.metadata.PackageNotFoundError as e:
         raise ThieuCongCu("máy này chưa cài Pytest; CI có Pytest nên vẫn chấm") from e
     kq = subprocess.run([sys.executable, "-m", "pytest", "-q", os.path.join(KHUNG, "kiem_tra.py")],
-                        cwd=GOC, capture_output=True, text=True, timeout=300)
+                        cwd=GOC, capture_output=True, encoding="utf-8", errors="replace", timeout=300)
     hong = filter(lambda d: d.startswith(("FAILED", "ERROR")), kq.stdout.splitlines())
     T.assertNotEqual(kq.returncode, 5, "Pytest không tìm thấy hàm test_ nào")
     T.assertEqual(kq.returncode, 0, "; ".join(hong) or f"Pytest thoát với mã {kq.returncode}")
@@ -270,13 +274,13 @@ DAC_TA = [
 # ------------------------------------------------------------------ kiểm chung cho cả repo
 def cham_khoa():
     kq = subprocess.run([sys.executable, os.path.join(GOC, "cong_cu", "khoa.py"), "kiem"],
-                        cwd=GOC, capture_output=True, text=True, timeout=300)
+                        cwd=GOC, capture_output=True, encoding="utf-8", errors="replace", timeout=300)
     T.assertEqual(kq.returncode, 0, " ".join(kq.stdout.split())[:300])
 
 
 def cham_test_tham_khao():
     kq = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
-                        cwd=GOC, capture_output=True, text=True, timeout=300)
+                        cwd=GOC, capture_output=True, encoding="utf-8", errors="replace", timeout=300)
     T.assertEqual(kq.returncode, 0, (kq.stderr.strip().splitlines() or [""])[-1])
 
 

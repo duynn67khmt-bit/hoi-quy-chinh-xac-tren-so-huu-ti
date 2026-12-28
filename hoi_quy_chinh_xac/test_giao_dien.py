@@ -3,6 +3,7 @@
 Bản giả khó tính như Tk thật: tuỳ chọn, kiểu chữ hoặc tên phím không có thật đều bị từ chối.
 Riêng test cuối mở cửa sổ thật khi máy có màn hình. CI chạy nó trên màn hình ảo.
 """
+import ctypes
 import sys
 import types
 import unittest
@@ -48,6 +49,7 @@ class Vat:
 
     def bind(self, su_kien, viec):
         su_kien == "<ISO_Left_Tab>" and tu_choi("bad event type or keysym")   # Windows không có phím này
+        "TouchpadScroll" in su_kien and self.goc().ban_tk < 9 and tu_choi("bad event type or keysym")   # chỉ Tk 9 có
         self.da_gan.append((su_kien, viec))
 
     def viec(self, su_kien):
@@ -116,6 +118,9 @@ class VungChu(Vat):
         self.tren = 0
 
     def yview_scroll(self, so, don_vi):
+        don_vi in ("units", "pages", "pixels") or tu_choi(f'bad argument "{don_vi}"')
+        self.diem = getattr(self, "diem", 0) + so * (don_vi == "pixels")
+        so = so * (don_vi != "pixels")
         tong = self.chu().count("\n") + 1
         self.tren = max(0, min(tong - self.CAO, self.tren + so * [1, self.CAO - 2][don_vi == "pages"]))
         self.xem("yscrollcommand")(str(self.tren / tong), str(min(1, (self.tren + self.CAO) / tong)))
@@ -127,16 +132,24 @@ class VungChu(Vat):
 class Goc(Vat):
     """Cửa sổ gốc giả trên màn hình 1920 x 1080."""
 
-    def __init__(self):
+    tieu_de_hong = False   # True: đóng vai máy đời cũ, không cho đổi màu thanh tiêu đề
+
+    def __init__(self, he="win32", ban_tk=8.6):
         super().__init__()
+        self.ban_tk = ban_tk
         self.hen, self.toan, self.mo, self.bo_nho_tam = [], False, True, ""
-        self.tk = types.SimpleNamespace(call=lambda *_: "win32")
+        self.da_goi, self.lenh_tcl = [], []
+        hong = lambda lenh: self.tieu_de_hong and "MacWindowStyle" in lenh[0] and tu_choi("invalid command name")
+        self.tk = types.SimpleNamespace(call=lambda *lenh: hong(lenh) or self.da_goi.append(lenh) or he)
+        self.createcommand = lambda ten, viec: self.lenh_tcl.append((ten, viec))
+        self.update_idletasks, self.wm_frame = lambda: None, lambda: "0x10"
         self.winfo_screenwidth, self.winfo_screenheight = lambda: 1920, lambda: 1080
         self.title = self.minsize = self.iconphoto = self.mainloop = lambda *_: None
         self.getboolean = bool
 
-    def geometry(self, co):
-        self.rong, self.cao = map(int, co.partition("+")[0].split("x"))
+    def geometry(self, co=""):
+        self.rong, self.cao = map(int, (co or f"{self.rong}x{self.cao}").partition("+")[0].split("x"))
+        return f"{self.rong}x{self.cao}+0+0"
 
     def after(self, _, viec):
         self.hen.append(viec)
@@ -175,9 +188,9 @@ class Phong:
         return 2 * self.size
 
 
-def tkinter_gia(tep_chon="", Tk=Goc):
+def tkinter_gia(tep_chon="", Tk=Goc, ban_tk=8.6):
     return types.SimpleNamespace(
-        Tk=Tk, Text=VungChu, Label=Nhan, Frame=Vat, TclError=LoiTcl, TkVersion=8.6,
+        Tk=Tk, Text=VungChu, Label=Nhan, Frame=Vat, TclError=LoiTcl, TkVersion=ban_tk,
         PhotoImage=lambda **_: types.SimpleNamespace(put=lambda *_, **__: None),
         font=types.SimpleNamespace(Font=Phong, families=lambda _: ("Arial", "Cascadia Mono", "Consolas")),
         filedialog=types.SimpleNamespace(askopenfilename=lambda **_: tep_chon),
@@ -190,9 +203,9 @@ def dat_tkinter(monkeypatch, gia):
     monkeypatch.setattr(sys, "argv", ["giao_dien"])
 
 
-def mo(tep_chon=""):
-    gia = tkinter_gia(tep_chon)
-    return giao_dien.CuaSo(gia, gia.Tk(), Phien(vi_du_co_san()))
+def mo(tep_chon="", he="win32", ban_tk=8.6):
+    gia = tkinter_gia(tep_chon, ban_tk=ban_tk)
+    return giao_dien.CuaSo(gia, gia.Tk(he, ban_tk), Phien(vi_du_co_san()))
 
 
 def bam(cs, phim, chu="", luc=0):
@@ -415,6 +428,118 @@ def test_chon_phong_khong_lam_lech_cot():
     assert mo().chu.family == "Consolas"
 
 
+# ---------- macOS ----------
+
+def test_macos_phim_tat_di_voi_command():
+    cs = mo(he="aqua")
+    co = cs.chu.size
+    bam(cs, "<Command-plus>")
+    assert cs.chu.size == co + 2
+    bam(cs, "<Command-minus>")
+    bam(cs, "<Command-minus>")
+    assert cs.chu.size == co - 2
+    bam(cs, "<Command-Key-0>")
+    assert cs.chu.size == co
+    bam(cs, "<Command-equal>")
+    assert cs.chu.size == co + 2, "Cmd và phím = phải phóng to được mà không cần giữ Shift"
+    bam(cs, "<Command-Control-f>")
+    assert cs.goc.toan
+    bam(cs, "<Command-Control-f>")
+    assert not cs.goc.toan
+
+
+def test_macos_command_o_mo_hop_thoai(tmp_path):
+    tep = tmp_path / "cua_toi.csv"
+    tep.write_text("x,y\n0,1\n1,3\n", encoding="utf-8")
+    cs = mo(str(tep), he="aqua")
+    bam(cs, "<Command-o>")
+    assert cs.phien.bo.ten == "cua_toi"
+
+
+def test_macos_command_w_va_command_q_dong_cua_so():
+    cs = mo(he="aqua")
+    bam(cs, "<Command-w>")
+    assert not cs.goc.mo
+    cs = mo(he="aqua")
+    ten, viec = cs.goc.lenh_tcl[0]
+    viec()
+    assert ten == "tk::mac::Quit" and not cs.goc.mo
+
+
+def test_may_khac_khong_gan_phim_command():
+    cs = mo()
+    assert not list(filter(lambda g: "Command" in g[0], cs.lenh.da_gan)) and cs.goc.lenh_tcl == []
+
+
+def test_macos_chi_duong_toi_phim_co_that_tren_macbook():
+    """MacBook không có phím PageDown, phải bấm Fn và mũi tên xuống."""
+    assert "Fn ↓" in mo(he="aqua").con.xem("text") and "PageDown" in mo().con.xem("text")
+
+
+def test_macos_tk_8_gui_thang_so_dong_khi_lan():
+    cs = mo(he="aqua")
+    cs.man.viec("<MouseWheel>")(SuKien(delta=-2))
+    assert cs.man.tren == 2
+    moi = mo(he="aqua", ban_tk=9.0)
+    moi.man.viec("<MouseWheel>")(SuKien(delta=-120))
+    assert moi.man.tren == 3
+
+
+def test_ban_di_chuot_cua_tk_9_cuon_theo_diem_anh():
+    """Tk 9 gói hai độ lệch ngang và dọc vào một số: 16 bit cao là ngang, 16 bit thấp là dọc."""
+    cs = mo(he="aqua", ban_tk=9.0)
+    gui = lambda ngang, doc: cs.man.viec("<TouchpadScroll>")(SuKien(delta=(ngang << 16) | (doc & 0xFFFF)))
+    assert gui(0, -30) == "break" and cs.man.diem == 30
+    gui(5, 12)
+    assert cs.man.diem == 18
+    assert mo(he="aqua").man.viec("<TouchpadScroll>") is None, "Tk 8.6 không có sự kiện này"
+
+
+def test_thanh_tieu_de_den_theo_cua_so(monkeypatch):
+    cs = mo(he="aqua")
+    assert ("::tk::unsupported::MacWindowStyle", "appearance", ".", "darkaqua") in cs.goc.da_goi
+    goi = []
+    dwm = types.SimpleNamespace(DwmSetWindowAttribute=lambda khung, so, gia_tri, co: goi.append((khung.value, so, gia_tri._obj.value)))
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(dwmapi=dwm), raising=False)
+    mo()
+    assert goi == [(0x10, 20, 1), (0x10, 35, 0x0C0C0C)]
+
+
+def test_nut_xanh_tren_macos_cung_lam_chu_to_va_ra_thi_ve_khung_cu():
+    """Vào toàn màn hình bằng nút trên thanh tiêu đề thì không có phím nào được bấm."""
+    cs = mo(he="aqua")
+    chay_hen(cs)
+    doi_be_rong(cs, cs.goc.rong)
+    co, khung = cs.chu.size, (cs.goc.rong, cs.goc.cao)
+    cs.goc.toan = True
+    doi_be_rong(cs, 1920)
+    assert cs.chu.size > co
+    cs.goc.toan = False
+    doi_be_rong(cs, 588)   # macOS thu cửa sổ về cỡ nhỏ nhất khi ra khỏi toàn màn hình
+    assert (cs.goc.rong, cs.goc.cao) == khung
+    doi_be_rong(cs, cs.goc.rong)
+    assert cs.chu.size == co
+
+
+def test_windows_ra_khoi_toan_man_hinh_thi_thanh_tieu_de_van_den(monkeypatch):
+    """Windows tạo khung cửa sổ mới khi ra khỏi toàn màn hình, nên phải đặt màu lại."""
+    goi = []
+    dwm = types.SimpleNamespace(DwmSetWindowAttribute=lambda *so: goi.append(so[1]))
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(dwmapi=dwm), raising=False)
+    cs = mo()
+    bam(cs, "<F11>")
+    chay_hen(cs)
+    dau = len(goi)
+    bam(cs, "<F11>")
+    chay_hen(cs)
+    assert goi[dau:] == [20, 35]
+
+
+def test_may_cu_khong_doi_duoc_mau_tieu_de_van_mo_duoc(monkeypatch):
+    monkeypatch.setattr(Goc, "tieu_de_hong", True)
+    assert all(mo(he=he).goc.mo for he in ("aqua", "win32", "x11"))
+
+
 # ---------- File và đóng mở ----------
 
 def test_lenh_mo_hien_hop_thoai_chon_file(tmp_path):
@@ -454,7 +579,7 @@ def test_main_mo_duoc_cua_so_thi_tra_0(monkeypatch):
 
 def test_thieu_tkinter_thi_huong_dan_dung_he_dieu_hanh(monkeypatch, capsys):
     dat_tkinter(monkeypatch, None)
-    for he, cach in (("win32", "Modify"), ("darwin", "brew install python-tk"), ("linux", "apt install python3-tk")):
+    for he, cach in (("win32", "Modify"), ("darwin", f"brew install python-tk@{sys.version_info[0]}.{sys.version_info[1]}"), ("linux", "apt install python3-tk")):
         monkeypatch.setattr(sys, "platform", he)
         assert giao_dien.main() == 1
         ra, loi = capsys.readouterr()
