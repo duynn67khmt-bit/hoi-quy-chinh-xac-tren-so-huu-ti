@@ -11,6 +11,7 @@ Mỗi bộ dữ liệu đi qua 4 bước:
 Sau đó kiểm quy tắc của nhóm (kiem_rang_buoc) và chạy mọi test (kiem_tra, bằng Pytest).
 Thoát với mã 0 khi mọi phần đều đạt, mã 1 khi có phần chưa đạt.
 """
+import csv
 import glob
 import importlib.util
 import os
@@ -60,11 +61,19 @@ def giai_va_kiem_chung(rows):
     """Giải, in nghiệm và kết quả kiểm chứng. Trả True khi nghiệm qua được kiểm chứng."""
     w = hoi_quy(rows)
     dung = kiem_chung(rows, w)
-    print(f"  Nghiệm w   : [{', '.join(str(x) for x in w)}]")
-    print(f"  Mô hình    : {mo_ta_mo_hinh(w)}")
-    print(f"  SSE        : {tong_binh_phuong_sai_so(rows, w)}")
-    print(f"  Kiểm chứng : Xᵀ(Xw − y) = 0 {['SAI', 'ĐÚNG'][dung]}")
+    # Định dạng đủ các số trước khi in, tránh in dở nếu số quá dài.
+    print(
+        f"  Nghiệm w   : [{', '.join(str(x) for x in w)}]",
+        f"  Mô hình    : {mo_ta_mo_hinh(w)}",
+        f"  SSE        : {tong_binh_phuong_sai_so(rows, w)}",
+        f"  Kiểm chứng : Xᵀ(Xw − y) = 0 {['SAI', 'ĐÚNG'][dung]}",
+        sep="\n",
+    )
     return dung
+
+
+def _bao_tep_rong():
+    raise ValueError("Cần ít nhất một hàng dữ liệu sau tiêu đề")
 
 
 def chay_mot_tep(tep):
@@ -75,14 +84,14 @@ def chay_mot_tep(tep):
     """
     print(f"Bộ dữ liệu: {os.path.basename(tep)}")
     try:
-        rows = doc(tep)
+        rows = doc(tep) or _bao_tep_rong()
         du_hang = du_hang_cot(rows)
-    except (OSError, ValueError, ZeroDivisionError, AssertionError) as loi:
+        print(f"  Số điểm    : {len(rows)}")
+        print("  Hạng cột   :", ["Thiếu hạng, nghiệm tối ưu không duy nhất", "Đủ hạng, nghiệm tối ưu duy nhất"][du_hang])
+        return not du_hang or giai_va_kiem_chung(rows)
+    except (OSError, csv.Error, ValueError, ArithmeticError) as loi:
         print(f"  Lỗi dữ liệu: {loi}")
         return False
-    print(f"  Số điểm    : {len(rows)}")
-    print("  Hạng cột   :", ["Thiếu hạng, nghiệm tối ưu không duy nhất", "Đủ hạng, nghiệm tối ưu duy nhất"][du_hang])
-    return not du_hang or giai_va_kiem_chung(rows)
 
 
 # ---------- Kiểm tra dự án ----------
