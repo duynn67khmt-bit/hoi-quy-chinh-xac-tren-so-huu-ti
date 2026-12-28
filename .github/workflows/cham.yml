@@ -26,6 +26,19 @@ jobs:
           .venv/bin/python3 -m pip install -e ".[test]"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
+      - name: Tải dữ liệu gốc NIST và đổi sang CSV
+        continue-on-error: true
+        run: |
+          goc=hoi_quy_chinh_xac/du_lieu/goc
+          mkdir -p "$goc"
+          for bo in Norris Longley Filip; do
+            curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+              --output "$goc/$bo.dat" \
+              "https://www.itl.nist.gov/div898/strd/lls/data/LINKS/DATA/$bo.dat" \
+              || echo "::warning::Không tải được $bo.dat"
+          done
+          python3 -m hoi_quy_chinh_xac.doi_nist
+
       - name: Phiên bản công cụ
         run: python3 --version && z3 --version && python3 -m pytest --version
 

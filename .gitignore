@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Dữ liệu NIST chỉ dùng tại máy chạy, không phân phối cùng mã nguồn.
+/hoi_quy_chinh_xac/du_lieu/goc/
+/hoi_quy_chinh_xac/du_lieu/norris.csv
+/hoi_quy_chinh_xac/du_lieu/longley.csv
+/hoi_quy_chinh_xac/du_lieu/filip.csv

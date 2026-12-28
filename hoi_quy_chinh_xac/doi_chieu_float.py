@@ -6,14 +6,15 @@ import csv
 import math
 import sys
 import tempfile
-from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
 from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
 from hoi_quy_chinh_xac.giai_he import chia_hang, chon_chot, tru_hang
 from hoi_quy_chinh_xac.hoi_quy import chuyen_vi, hoi_quy, ma_tran_X, tich_vo_huong
-from hoi_quy_chinh_xac.main import THU_MUC, ghi_vi_du, tong_binh_phuong_sai_so
+from hoi_quy_chinh_xac.main import (
+    THU_MUC, _hien_thi, cac_tep_csv, ghi_vi_du, so_gon, tong_binh_phuong_sai_so,
+)
 from hoi_quy_chinh_xac.nhap_du_lieu import doc
 
 
@@ -95,20 +96,6 @@ def do_lech(rows, trai, phai):
     return list(map(abs, hieu)), lech_du_doan, lech_sse
 
 
-def _hien_thi(q, chu_so=7):
-    """Chỉ làm tròn khi in. Decimal tránh in nhầm số rất nhỏ thành 0."""
-    return format(Decimal(q.numerator) / Decimal(q.denominator), f".{chu_so}g")
-
-
-def so_gon(x):
-    """Giữ nguyên số ngắn, đánh dấu ≈ khi phải rút gọn phân số dài."""
-    try:
-        chuoi = str(x)
-    except ValueError:  # Python giới hạn số chữ số khi in số nguyên rất lớn.
-        chuoi = ""
-    return chuoi and len(chuoi) <= 24 and chuoi or "≈" + _hien_thi(Fraction(x), 15)
-
-
 def _in_so(ten, x):
     gia_tri = so_gon(x)
     dau = gia_tri.startswith("≈") and "≈" or "="
@@ -176,11 +163,11 @@ def _chay_mot_tep(tep, doi_chieu):
 
 
 def chay(doi_chieu):
-    """Ưu tiên đường dẫn đã cho, rồi tới du_lieu/ và cuối cùng là ba ví dụ."""
+    """Chạy các file chỉ định. Mặc định chạy ba ví dụ trước các CSV trong du_lieu/."""
     for luong in (sys.stdout, sys.stderr):
         hasattr(luong, "reconfigure") and luong.reconfigure(encoding="utf-8")
     with tempfile.TemporaryDirectory() as tm:
-        tep_csv = sys.argv[1:] or sorted((Path(THU_MUC) / "du_lieu").glob("*.csv")) or _ghi_vi_du(tm)
+        tep_csv = sys.argv[1:] or _ghi_vi_du(tm) + cac_tep_csv(THU_MUC)
         ket_qua = [_chay_mot_tep(tep, doi_chieu) for tep in tep_csv]
     return int(not all(ket_qua))
 

@@ -7,11 +7,16 @@ Pytest tự tìm mọi hàm tên test_... trong file này và chạy từng hàm
 Test nào sai thì chỉ test đó báo đỏ, các test còn lại vẫn chạy tiếp.
 """
 import csv
+import hashlib
+import re
 import subprocess
 import sys
+import unittest
+from decimal import Decimal, localcontext
 from fractions import Fraction as F
 
 from hoi_quy_chinh_xac import main
+from hoi_quy_chinh_xac import doi_nist as nist
 from hoi_quy_chinh_xac import doi_chieu_float as dc
 from hoi_quy_chinh_xac import doi_chieu_chuan_hoa as ch
 from hoi_quy_chinh_xac.doi_chieu_float import do_lech, hoi_quy_float
@@ -667,9 +672,135 @@ def test_m6_chon_vi_du_va_doc_csv_theo_thu_tu(tmp_path, monkeypatch, capsys):
     (thu_muc / "a.csv").write_text("x,y\n-1,-1\n1,3\n", encoding="utf-8")
     assert dc.chay(ch.doi_chieu_chuan_hoa) == 0
     out = capsys.readouterr().out
-    assert out.index("a.csv") < out.index("b.csv") and "vi_du_4_diem" not in out
-    assert out.count("kiem_chung = True") == 4 and "Thiếu hạng" in out
-    assert "SSE = 0" in out and "kiem_chung = False" not in out
+    assert out.index("vi_du_4_diem.csv") < out.index("bac_3_theo_nam.csv") < out.index("x_lon.csv")
+    assert out.index("x_lon.csv") < out.index("a.csv") < out.index("b.csv")
+    a, b = out.split("Bộ dữ liệu: a.csv")[1].split("Bộ dữ liệu: b.csv")
+    assert a.count("kiem_chung = True") == 4 and "Thiếu hạng" in b
+    assert "SSE = 0" in a and "kiem_chung = False" not in a
+
+
+# ---------- M10: chuyển đổi và đối chiếu NIST ----------
+
+def test_main_chay_vi_du_truoc_csv(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(main, "THU_MUC", str(tmp_path))
+    thu_muc = tmp_path / "du_lieu"
+    thu_muc.mkdir()
+    for ten in ("b.csv", "a.csv"):
+        (thu_muc / ten).write_text(main.VI_DU_4_DIEM, encoding="utf-8")
+    assert main.chay() == []
+    out = capsys.readouterr().out
+    assert out.index("vi_du_4_diem.csv") < out.index("a.csv") < out.index("b.csv")
+    assert out.count("Bộ dữ liệu:") == 3 and "chưa có file" not in out
+    assert main.chay([thu_muc / "b.csv"]) == []
+    out = capsys.readouterr().out
+    assert "b.csv" in out and "vi_du_4_diem.csv" not in out and "a.csv" not in out
+
+
+def test_main_rut_gon_nghiem_cong_thuc_va_sse(capsys):
+    q = F(1, 10**600)
+    assert main.giai_va_kiem_chung([[0, q], [1, 3 * q], [2, 4 * q]])
+    out = capsys.readouterr().out
+    assert "[≈1.16666666666667e-600, ≈1.5e-600]" in out
+    assert "y ≈ 1.16666666666667e-600 + (1.5e-600)·x1" in out
+    assert "SSE        : ≈1.66666666666667e-1201" in out
+    assert "ĐÚNG" in out and max(map(len, out.splitlines())) < 100
+
+
+def test_doi_nist_giu_chuoi_va_dua_y_xuong_cuoi(tmp_path):
+    goc, csv_moi = tmp_path / "mau.dat", tmp_path / "mau.csv"
+    du_lieu = (b"Data   (lines 4 to 5)\r\nGhi chu\r\nY X1 X2\r\n"
+               b" +02.30   1.000  -04.50E-2\r\n 9.1e+2  01  .7000\r\nHet\r\n")
+    goc.write_bytes(du_lieu)
+    assert nist.doi_tep(goc, csv_moi, 1, hashlib.sha256(du_lieu).hexdigest()) == 2
+    assert csv_moi.read_text(encoding="utf-8").splitlines() == [
+        "x1,x2,y", "1.000,-04.50E-2,+02.30", "01,.7000,9.1e+2",
+    ]
+    assert goc.read_bytes() == du_lieu
+
+
+def test_doi_nist_khai_trien_phan_so_chinh_xac(tmp_path):
+    goc, csv_moi = tmp_path / "da_thuc.dat", tmp_path / "da_thuc.csv"
+    du_lieu = b"Data (lines 2 to 2)\n7.500 -0.100\n"
+    goc.write_bytes(du_lieu)
+    nist.doi_tep(goc, csv_moi, 10, hashlib.sha256(du_lieu).hexdigest())
+    tieu_de, hang = csv_moi.read_text(encoding="utf-8").splitlines()
+    assert tieu_de == "x1,x2,x3,x4,x5,x6,x7,x8,x9,x10,y"
+    assert hang.split(",") == ["-0.100"] + [str(F(-1, 10) ** k) for k in range(2, 11)] + ["7.500"]
+
+
+def test_doi_nist_tu_choi_sai_ma_va_thieu_dong(tmp_path):
+    goc, csv_moi = tmp_path / "mau.dat", tmp_path / "mau.csv"
+    day_du = b"Data (lines 2 to 3)\r\n2 3\r\n5 7\r\n"
+    goc.write_bytes(day_du)
+    ma_khac = hashlib.sha256(day_du.replace(b"\r\n", b"\n")).hexdigest()
+    loi = bat_loi(nist.doi_tep, goc, csv_moi, 1, ma_khac)
+    assert isinstance(loi, ValueError) and "SHA-256" in str(loi)
+    assert not csv_moi.exists()
+    csv_moi.write_bytes(b"giu nguyen")
+    for mau in (b"Data (lines 2 to 3)\n2 3\n", b"Data (lines 2 to 3)\n2 3\n\n", b"Khong co moc\n"):
+        goc.write_bytes(mau)
+        loi = bat_loi(nist.doi_tep, goc, csv_moi, 1, hashlib.sha256(mau).hexdigest())
+        assert isinstance(loi, ValueError) and csv_moi.read_bytes() == b"giu nguyen"
+
+
+def test_doi_nist_tiep_tuc_sau_bo_loi(tmp_path, monkeypatch, capsys):
+    goc = tmp_path / "goc"
+    goc.mkdir()
+    mau = b"Data (lines 2 to 2)\n7 11\n"
+    (goc / "Sai.dat").write_bytes(mau)
+    (goc / "Tot.dat").write_bytes(mau)
+    ma = hashlib.sha256(mau).hexdigest()
+    monkeypatch.setattr(nist, "DU_LIEU", tmp_path)
+    monkeypatch.setattr(nist, "BO_NIST", [("Thieu", 1, ma), ("Sai", 1, "0" * 64), ("Tot", 1, ma)])
+    assert nist.main() == 1
+    out, err = capsys.readouterr()
+    assert "Thieu" in err and "Sai" in err and "SHA-256" in err and "tot.csv" in out
+    assert not (tmp_path / "sai.csv").exists() and doc(tmp_path / "tot.csv") == [[11, 7]]
+
+
+def test_doi_nist_ma_trong_nguon():
+    bang = (nist.DU_LIEU / "NGUON.md").read_text(encoding="utf-8").splitlines()
+    assert [(ten, bac) for ten, bac, _ in nist.BO_NIST] == [("Norris", 1), ("Longley", 1), ("Filip", 10)]
+    for ten, _, ma in nist.BO_NIST:
+        dong = next(filter(lambda d: f"/{ten}.dat)" in d, bang))
+        assert re.findall(r"[0-9a-f]{64}", dong) == [ma]
+
+
+def _kiem_nist(ten, so_diem, so_he_so):
+    """Đọc đáp án trực tiếp từ file gốc, làm tròn một lần đến 15 chữ số có nghĩa."""
+    tep = nist.DU_LIEU / f"{ten.lower()}.csv"
+    try:
+        rows = doc(tep)
+    except FileNotFoundError:
+        raise unittest.SkipTest(f"Chưa có {tep.name}, xem du_lieu/NGUON.md") from None
+    assert len(rows) == so_diem
+    _, _, ma = next(filter(lambda bo: bo[0] == ten, nist.BO_NIST))
+    dong = nist.doc_goc(nist.DU_LIEU / "goc" / f"{ten}.dat", ma)
+    muc = "\n".join(nist.trich_muc(dong, "Certified Values"))
+    cac_b = re.findall(r"^[ \t]*B(\d+)[ \t]+(\S+)", muc, re.MULTILINE)
+    assert [int(i) for i, _ in cac_b] == list(range(so_he_so))
+    # Cột sau số bậc tự do trên dòng Residual là Sums of Squares.
+    sse_nist, = re.findall(r"^[ \t]*Residual[ \t]+\d+[ \t]+(\S+)", muc, re.MULTILINE)
+    w = hoi_quy(rows)
+    assert len(w) == so_he_so and kiem_chung(rows, w) is True
+    sse = main.tong_binh_phuong_sai_so(rows, w)
+    with localcontext() as ctx:
+        ctx.prec = 15
+        for q, (_, gia_tri) in zip(w, cac_b, strict=True):
+            assert Decimal(q.numerator) / Decimal(q.denominator) == Decimal(gia_tri)
+        assert Decimal(sse.numerator) / Decimal(sse.denominator) == Decimal(sse_nist)
+
+
+def test_nist_norris():
+    _kiem_nist("Norris", 36, 2)
+
+
+def test_nist_longley():
+    _kiem_nist("Longley", 16, 7)
+
+
+def test_nist_filip():
+    _kiem_nist("Filip", 82, 11)
 
 
 # Gõ `python3 kiem_tra.py` vẫn được: dòng này gọi Pytest chạy chính file này.

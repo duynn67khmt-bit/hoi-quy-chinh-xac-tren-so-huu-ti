@@ -1,6 +1,6 @@
 """Chạy cả quy trình hồi quy chính xác bằng một lệnh.
 
-    python3 main.py               mọi file .csv trong du_lieu/ (chưa có thì dùng ví dụ 4 điểm)
+    python3 main.py               ví dụ 4 điểm, rồi mọi file .csv trong du_lieu/
     python3 main.py a.csv b.csv   các file CSV chỉ định, để thử dữ liệu của mình
 
 Mỗi bộ dữ liệu đi qua 4 bước:
@@ -18,7 +18,9 @@ import os
 import subprocess
 import sys
 import tempfile
+from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 
 from hoi_quy_chinh_xac.nhap_du_lieu import doc
 from hoi_quy_chinh_xac.hoi_quy import hoi_quy, ma_tran_X, vector_y, tich_vo_huong
@@ -36,11 +38,16 @@ VI_DU_4_DIEM = "x,y\n0,1\n1,2\n2,2\n3,4\n"
 
 def ghi_vi_du(thu_muc):
     """Ghi ví dụ 4 điểm ra file CSV, để bước đọc dữ liệu cũng được chạy thật."""
-    print("du_lieu/ chưa có file .csv, dùng ví dụ 4 điểm có sẵn.\n")
+    print("Chạy ví dụ 4 điểm có sẵn trước các file CSV trong du_lieu/.\n")
     tep = os.path.join(thu_muc, "vi_du_4_diem.csv")
     with open(tep, "w", encoding="utf-8") as f:
         f.write(VI_DU_4_DIEM)
     return [tep]
+
+
+def cac_tep_csv(thu_muc):
+    """Lấy các file CSV trong du_lieu/ theo thứ tự tên."""
+    return sorted(filter(Path.is_file, (Path(thu_muc) / "du_lieu").glob("*.csv")))
 
 
 # ---------- Bước 2 tới 4: giải và kiểm chứng ----------
@@ -51,10 +58,26 @@ def tong_binh_phuong_sai_so(rows, w):
     return sum(((d - y) ** 2 for d, y in zip(du_doan, vector_y(rows), strict=True)), Fraction(0))
 
 
+def _hien_thi(q, chu_so=7):
+    """Chỉ làm tròn khi in. Decimal tránh in nhầm số rất nhỏ thành 0."""
+    return format(Decimal(q.numerator) / Decimal(q.denominator), f".{chu_so}g")
+
+
+def so_gon(x):
+    """Giữ nguyên số ngắn, đánh dấu ≈ khi phải rút gọn phân số dài."""
+    try:
+        chuoi = str(x)
+    except ValueError:  # Python giới hạn số chữ số khi in số nguyên rất lớn.
+        chuoi = ""
+    return chuoi and len(chuoi) <= 24 and chuoi or "≈" + _hien_thi(Fraction(x), 15)
+
+
 def mo_ta_mo_hinh(w):
     """Viết nghiệm thành công thức, ví dụ: y = 9/10 + (9/10)·x1."""
-    cac_so_hang = [str(w[0])] + [f"({he_so})·x{i}" for i, he_so in enumerate(w[1:], start=1)]
-    return "y = " + " + ".join(cac_so_hang)
+    cac_so_hang = [so_gon(w[0])] + [f"({so_gon(he_so)})·x{i}" for i, he_so in enumerate(w[1:], start=1)]
+    bieu_thuc = " + ".join(cac_so_hang)
+    dau = "≈" in bieu_thuc and "≈" or "="
+    return f"y {dau} {bieu_thuc.replace('≈', '')}"
 
 
 def giai_va_kiem_chung(rows):
@@ -63,9 +86,9 @@ def giai_va_kiem_chung(rows):
     dung = kiem_chung(rows, w)
     # Định dạng đủ các số trước khi in, tránh in dở nếu số quá dài.
     print(
-        f"  Nghiệm w   : [{', '.join(str(x) for x in w)}]",
+        f"  Nghiệm w   : [{', '.join(map(so_gon, w))}]",
         f"  Mô hình    : {mo_ta_mo_hinh(w)}",
-        f"  SSE        : {tong_binh_phuong_sai_so(rows, w)}",
+        f"  SSE        : {so_gon(tong_binh_phuong_sai_so(rows, w))}",
         f"  Kiểm chứng : Xᵀ(Xw − y) = 0 {['SAI', 'ĐÚNG'][dung]}",
         sep="\n",
     )
@@ -130,9 +153,7 @@ def bo_qua_test():
 def chay(cac_tep=()):
     """Chạy toàn bộ quy trình. Trả list tên các phần chưa đạt, rỗng nếu mọi phần đều đạt."""
     with tempfile.TemporaryDirectory() as thu_muc_tam:
-        tep_csv = (list(cac_tep)
-                   or sorted(glob.glob(os.path.join(THU_MUC, "du_lieu", "*.csv")))
-                   or ghi_vi_du(thu_muc_tam))
+        tep_csv = list(cac_tep) or ghi_vi_du(thu_muc_tam) + cac_tep_csv(THU_MUC)
         ket_qua = []
         for tep in tep_csv:
             ket_qua.append((os.path.basename(tep), chay_mot_tep(tep)))
