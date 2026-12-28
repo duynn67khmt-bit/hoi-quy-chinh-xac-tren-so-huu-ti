@@ -146,6 +146,8 @@ def chay(cac_tep=()):
 
 def main():
     """Chạy với các file CSV ghi sau tên lệnh, in kết luận và thoát với mã 0 hoặc 1."""
+    for luong in (sys.stdout, sys.stderr):
+        hasattr(luong, "reconfigure") and luong.reconfigure(encoding="utf-8")
     chua_dat = chay(sys.argv[1:])
     co_loi = len(chua_dat) > 0
     ket_luan = ["mọi phần đã chạy đều đạt", f"chưa đạt ở: {', '.join(chua_dat)}"][co_loi]

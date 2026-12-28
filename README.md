@@ -76,15 +76,15 @@ hoi_quy_chinh_xac/
 | `__init__.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `giai_he.py` | ✅ hoàn thành (2026-12-23 20:21) | 
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:23) | 
-| `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-27 15:03) | 
-| `main.py` | ✅ hoàn thành (2026-12-27 15:32), sau này ghi thêm file `.smt2` và `.lean` | 
+| `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-28 12:04) | 
+| `main.py` | ✅ hoàn thành (2026-12-28 12:20), sau này ghi thêm file `.smt2` và `.lean` | 
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | rỗng, chờ code | 
 | `sinh_lean.py` | rỗng, chờ code | 
 | `doi_chieu_float.py` | rỗng, chờ code | 
 | `doi_chieu_chuan_hoa.py` | rỗng, chờ code | 
-| `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-27 15:23) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-27 15:32) | 
+| `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-28 12:04) | 
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-28 12:20) | 
 | `du_lieu/NGUON.md` | rỗng, chờ code | 
 | `z3/toi_uu.smt2` | rỗng, chờ code | 
 | `lean/ToiUu.lean` | rỗng, chờ code | 
