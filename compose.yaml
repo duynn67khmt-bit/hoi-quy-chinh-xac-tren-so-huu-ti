@@ -1,0 +1,12 @@
+# docker compose up                              mở giao diện ở http://127.0.0.1:6080
+# docker compose run --rm hoi-quy bao-cao        in báo cáo
+# docker compose run --rm hoi-quy test           chạy mọi test
+services:
+  hoi-quy:
+    build: .
+    image: hoi-quy-chinh-xac
+    command: giao-dien
+    # Chỉ máy này mở được trang, máy khác trong mạng thì không.
+    ports: ["127.0.0.1:6080:6080"]
+    # File CSV bỏ vào du_lieu/ trên máy thì giao diện thấy ngay lần mở sau.
+    volumes: ["./hoi_quy_chinh_xac/du_lieu:/du_an/hoi_quy_chinh_xac/du_lieu:ro"]

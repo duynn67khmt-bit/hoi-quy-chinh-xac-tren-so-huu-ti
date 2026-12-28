@@ -1,0 +1,7 @@
+# Git trên Windows hay tự đổi xuống dòng thành CRLF. Các file này phải giữ LF:
+# script chạy trong Docker, và các file chứng minh được so từng byte hoặc theo mã SHA-256.
+*.sh text eol=lf
+*.lean text eol=lf
+*.smt2 text eol=lf
+lean-toolchain text eol=lf
+ket_qua.txt text eol=lf

@@ -1,0 +1,46 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    name: ${{ matrix.ten }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {ten: Máy Intel hoặc AMD, may: ubuntu-26.04}
+          - {ten: Máy ARM như Mac chip Apple, may: ubuntu-26.04-arm}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Dựng ảnh
+        run: docker compose build
+
+      - name: In báo cáo
+        run: docker compose run --rm hoi-quy bao-cao
+
+      - name: Chạy mọi test trong ảnh, có Z3 và cửa sổ thật
+        run: docker compose run --rm hoi-quy test
+
+      - name: Mở giao diện, chờ trang web trả lời, rồi xem cửa sổ còn mở không
+        run: |
+          docker compose up --detach
+          curl -sSf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:6080/
+          sleep 5
+          docker compose logs
+          docker compose top | grep hoi_quy_chinh_xac.giao_dien
+          docker compose down

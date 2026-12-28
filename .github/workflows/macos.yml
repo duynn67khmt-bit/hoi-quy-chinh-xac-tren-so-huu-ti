@@ -1,0 +1,39 @@
+name: macOS
+
+# Để riêng, vì có lúc GitHub thiếu máy macOS: lần chạy phải xếp hàng lâu, có khi bị huỷ.
+# Khi đó chỉ mục này đỏ. Bấm "Re-run failed jobs" là được, không phải lỗi của code.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]   # 3.13 đi với Tk 8.6, còn 3.14 đi với Tk 9. Hai bản xử lý chuột và phông khác nhau.
+    runs-on: macos-26-intel        # máy Apple Silicon của GitHub thường phải xếp hàng lâu hơn
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/chay_test
+        with:
+          python: ${{ matrix.python }}
+
+  lean:
+    name: Lean 4
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/chay_lean

@@ -6,6 +6,7 @@ giao_dien.py chỉ tô màu theo kiểu và chuyển phím bấm thành lệnh c
 import csv
 import hashlib
 import re
+import sys
 import unicodedata
 from collections import namedtuple
 from decimal import Decimal
@@ -23,6 +24,7 @@ from hoi_quy_chinh_xac.main import (
 from hoi_quy_chinh_xac.nhap_du_lieu import doc
 
 KIEU = ("thuong", "mo", "tieu_de", "truoc", "sau", "dung", "sai", "chot", "ke", "phim")
+MAC = sys.platform == "darwin"   # trang các lệnh ghi đúng tên phím của máy đang dùng
 
 LOI_DU_LIEU = (OSError, csv.Error, ValueError, ArithmeticError, AssertionError)
 # Lỗi của Python viết bằng tiếng Anh, đổi sang câu người xem hiểu được. Lỗi con đứng trước lỗi cha.
@@ -299,7 +301,10 @@ def trang_tung_buoc(bo, k, rong):
 
 
 def may_kiem(tep, tep_ket_qua):
-    """Trạng thái máy kiểm. Kết quả đã lưu chỉ còn giá trị khi mã SHA-256 vẫn khớp với file."""
+    """Trạng thái máy kiểm. Kết quả đã lưu chỉ còn giá trị khi mã SHA-256 vẫn khớp với file.
+
+    Chỉ hai câu trong MAY_DAT mới là chứng minh thành công. Câu khác, như sat, hiện màu đỏ.
+    """
     try:
         noi_dung = Path(tep).read_text(encoding="utf-8")   # đọc kiểu chữ nên CRLF đã thành LF
         _, ma, phien_ban, ngay, tra_loi = [d.partition(": ")[2] for d in Path(tep_ket_qua).read_text(encoding="utf-8").splitlines()]
@@ -308,7 +313,7 @@ def may_kiem(tep, tep_ket_qua):
     khop = hashlib.sha256(noi_dung.encode("utf-8")).hexdigest() == ma
     return [
         ("chưa kiểm, file đã đổi so với lần chạy đã lưu", "mo"),
-        (f"{tra_loi}, bản {phien_ban}, chạy ngày {ngay}", "dung"),
+        (f"{tra_loi}, bản {phien_ban}, chạy ngày {ngay}", ["sai", "dung"][tra_loi in MAY_DAT]),
     ][khop]
 
 
@@ -316,9 +321,10 @@ def may_kiem(tep, tep_ket_qua):
 MAY_KIEM = (
     ("z3", "z3", "toi_uu.smt2", "Z3 kiểm lại", "Có nghiệm v khác w nào mà SSE(v) ≤ SSE(w) không?",
      "unsat là không có nghiệm nào như vậy, nên w tốt nhất và duy nhất."),
-    ("lean", "lean", "ToiUu.lean", "Lean 4 kiểm lại", "Với mọi nghiệm v, SSE(v) ≥ SSE(w).",
+    ("lean", "lean", "ToiUu.lean", "Lean 4 kiểm lại", "Với mọi nghiệm v, SSE(v) ≥ SSE(w), dấu bằng chỉ khi v = w.",
      "Biên dịch được mà không dùng sorryAx là chứng minh đã đủ."),
 )
+MAY_DAT = ("unsat", "biên dịch xong, không có sorryAx")
 
 
 def duong_dan_may_kiem(so):
@@ -414,8 +420,8 @@ def trang_giup(rong):
         ("mo", "chọn một file CSV, cột cuối là y"),
         ("thu 1 1", "thử một nghiệm khác, mỗi hệ số một số"),
         ("z3  lean", "xem file chứng minh và kết quả máy kiểm"),
-        ("Ctrl + và −", "phóng to, thu nhỏ chữ"),
-        ("F11", "toàn màn hình"),
+        (["Ctrl + và −", "Cmd + và −"][MAC], "phóng to, thu nhỏ chữ"),
+        (["F11", "Ctrl Cmd F"][MAC], "toàn màn hình"),
         ("thoat", "đóng cửa sổ"),
     )
     return [

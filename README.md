@@ -1,11 +1,15 @@
 # HỒI QUY CHÍNH XÁC TRÊN SỐ HỮU TỈ
+
+[![Chấm từng file](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/cham.yml/badge.svg)](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/cham.yml) [![Windows](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/windows.yml/badge.svg)](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/windows.yml) [![macOS](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/macos.yml/badge.svg)](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/macos.yml) [![Docker](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/docker.yml/badge.svg)](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/docker.yml) [![Lean 4](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/lean.yml/badge.svg)](https://github.com/duynn67khmt-bit/hoi-quy-chinh-xac-tren-so-huu-ti/actions/workflows/lean.yml)
+
 Dự án bài tập lớn của (Ng Duy, Hữu Phước, Phúc Thiện)
 
 ## Hồi Quy Chính Xác Trên Số Hữu Tỉ (Exact Regression over the Rationals)
 
 Lõi hồi quy bình phương tối thiểu tính **chính xác tuyệt đối** bằng số hữu tỉ (`fractions.Fraction`).
 Hai chương trình M6 chạy thêm phép hồi quy bằng `float` để đo sai số làm tròn.
-Mã Python chỉ dùng thư viện chuẩn, không gọi API. Chạy test cần Pytest. Phần M8 gọi chương trình Z3 qua dòng lệnh.
+Mã Python chỉ dùng thư viện chuẩn, không gọi API. Chạy test cần Pytest. Phần M8 gọi chương trình Z3 và phần M9 gọi chương trình Lean qua dòng lệnh.
+Dự án chạy được trên Windows, macOS, Linux và Docker.
 
 The core computes least-squares regression exactly with rational numbers. The M6 experiments
 also fit a floating-point model for comparison. The project uses only the Python 3 standard library
@@ -21,7 +25,7 @@ source .venv/bin/activate               # Windows: .venv\Scripts\activate
 python3 -m pip install -e ".[test]"     # cài thư viện của nhóm, kèm Pytest
 ```
 
-Trên Windows thì gõ `python` thay cho `python3`. Nhờ `-e`, pip trỏ thẳng vào thư mục này, nên sửa code xong là có hiệu lực ngay, không phải cài lại. Chỉ dùng thư viện, không chạy test, thì `python3 -m pip install .` là đủ.
+Trên Windows thì gõ `python` thay cho `python3`. Trên macOS, Python đi kèm máy đã cũ, nên cài bản mới từ [python.org](https://www.python.org/downloads/macos/). Nhờ `-e`, pip trỏ thẳng vào thư mục này, nên sửa code xong là có hiệu lực ngay, không phải cài lại. Chỉ dùng thư viện, không chạy test, thì `python3 -m pip install .` là đủ.
 
 ```bash
 python3 -m pytest                       # chạy mọi test
@@ -43,6 +47,22 @@ kiem_chung(rows, w)                                       # True: w đúng là n
 
 Dữ liệu nằm trong file CSV thì đọc bằng `doc("ten_file.csv")`, cũng import từ `hoi_quy_chinh_xac`.
 
+### Docker
+
+Không muốn cài Python, Z3 và tkinter thì dùng Docker. Cài [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS) hoặc Docker Engine (Linux), rồi chạy ở thư mục gốc của repo:
+
+```bash
+docker compose up                         # mở giao diện ở http://127.0.0.1:6080
+docker compose run --rm hoi-quy bao-cao   # in báo cáo của main.py
+docker compose run --rm hoi-quy test      # chạy mọi test, có Z3 thật và cửa sổ thật
+```
+
+Lần đầu mất vài phút để tải và dựng ảnh, khoảng 1 GB. Sửa code xong thì thêm `--build` để dựng lại. Ảnh chạy được trên cả máy Intel lẫn máy ARM như Mac chip Apple.
+
+- Giao diện hiện trong trình duyệt và chỉ máy đang chạy Docker mở được. Gõ `thoat` trong cửa sổ hoặc bấm Ctrl+C ở terminal để dừng.
+- Muốn xem dữ liệu của mình thì bỏ file CSV vào `hoi_quy_chinh_xac/du_lieu/` rồi chạy lại `docker compose up`.
+- Ảnh không có Lean, vì riêng Lean đã chiếm 3,3 GB. Giao diện vẫn hiện kết quả Lean đã lưu. Ảnh cũng không chứa số liệu NIST.
+
 ### M7 – Giao diện
 
 ```bash
@@ -50,7 +70,7 @@ python3 -m hoi_quy_chinh_xac.giao_dien               # ba ví dụ có sẵn, r�
 python3 -m hoi_quy_chinh_xac.giao_dien a.csv b.csv   # mở thêm file của mình
 ```
 
-![Trang trước và sau với bộ bậc 3, chụp trên Windows 11](anh/giao_dien.png)
+![Trang trước và sau với bộ bậc 3, chụp trên Windows](anh/giao_dien.png)
 
 Cửa sổ dùng như terminal và có ba trang. **Trước và sau** đặt nghiệm `float` cạnh nghiệm của nhóm, các chữ số sai của `float` được gạch chân đỏ. **Từng bước** đi qua từng phép khử Gauss-Jordan bằng phân số. **Chứng minh** chỉ ra vì sao nghiệm là tốt nhất và duy nhất, với đúng các số của bộ đang xem.
 
@@ -63,9 +83,12 @@ Cửa sổ dùng như terminal và có ba trang. **Trước và sau** đặt ngh
 | `thu 1 1` | thử một nghiệm khác, xem SSE có nhỏ hơn được không |
 | `z3`, `lean` | xem nguyên văn file chứng minh và kết quả máy kiểm |
 | Ctrl và +, −, 0 hoặc lăn chuột | cỡ chữ |
-| F11, `giup`, `thoat` | toàn màn hình, danh sách lệnh, đóng cửa sổ |
+| F11 | toàn màn hình, chữ to lên cho máy chiếu. Esc để thoát. |
+| `giup`, `thoat` | danh sách lệnh, đóng cửa sổ |
 
-Cửa sổ dùng `tkinter` của thư viện chuẩn. Trên Windows và macOS, bộ cài từ python.org đã kèm sẵn. Trên Ubuntu cần `sudo apt install python3-tk`. Kết quả Z3 và Lean chỉ được hiện khi mã SHA-256 đã lưu còn khớp với file, không thì trang ghi là chưa kiểm.
+Trên macOS, dùng Cmd thay cho Ctrl trong bảng trên và Ctrl Cmd F thay cho F11.
+
+Cửa sổ dùng `tkinter` của thư viện chuẩn. Trên Windows và macOS, bộ cài từ python.org đã kèm sẵn. Python của Homebrew cần thêm `brew install python-tk@3.14` (đổi 3.14 thành phiên bản đang dùng). Trên Ubuntu cần `sudo apt install python3-tk`. Kết quả Z3 và Lean chỉ được hiện khi mã SHA-256 đã lưu còn khớp với file, không thì trang ghi là chưa kiểm.
 
 ### M6 – Đối chiếu với float và kiểm tra khi đổi thang
 
@@ -126,6 +149,14 @@ sudo apt-get install -y z3
 ```
 
 Trên Windows, tải bản ZIP cho Windows phù hợp với máy từ [Z3 4.13.3](https://github.com/Z3Prover/z3/releases/tag/z3-4.13.3). Giải nén, thêm thư mục `bin` chứa `z3.exe` vào biến môi trường `Path`, rồi mở lại PowerShell. Không cần cài gói Z3 của Python.
+
+Trên macOS, tải và giải nén bằng terminal. Mac chip Intel thì đổi `arm64` thành `x64`. Lệnh `export` chỉ có tác dụng trong cửa sổ terminal đó.
+
+```bash
+curl -fLO https://github.com/Z3Prover/z3/releases/download/z3-4.13.3/z3-4.13.3-arm64-osx-13.7.zip
+unzip z3-4.13.3-arm64-osx-13.7.zip
+export PATH="$PWD/z3-4.13.3-arm64-osx-13.7/bin:$PATH"
+```
 
 #### Chạy ví dụ 4 điểm
 
@@ -200,6 +231,9 @@ Thư mục `hoi_quy_chinh_xac/` chứa phần triển khai của nhóm. Trong b�
 
 ```
 pyproject.toml          cấu hình đóng gói (pip) và Pytest
+Dockerfile              ảnh có sẵn Python, Z3, tkinter và màn hình ảo
+compose.yaml            ba lệnh Docker: giao diện, báo cáo, test
+docker/                 script khởi động và trang web hiện giao diện
 hoi_quy_chinh_xac/
 ├─ __init__.py          các hàm chính của thư viện
 ├─ giai_he.py           lõi
@@ -240,8 +274,8 @@ hoi_quy_chinh_xac/
 | `hoi_quy.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `nhap_du_lieu.py` | ✅ hoàn thành (2026-12-28 12:04) | 
 | `main.py` | ✅ hoàn thành (2026-12-28 19:04), sau này ghi thêm file `.smt2` và `.lean` |
-| `giao_dien.py`, `trang.py` | ✅ hoàn thành (2026-12-28 21:40), đọc kết quả Lean từ `lean/ket_qua.txt` |
-| `test_giao_dien.py`, `test_trang.py` | ✅ hoàn thành (2026-12-28 21:40) |
+| `giao_dien.py`, `trang.py` | ✅ hoàn thành (2026-12-28 23:07), đọc kết quả Lean từ `lean/ket_qua.txt` |
+| `test_giao_dien.py`, `test_trang.py` | ✅ hoàn thành (2026-12-28 23:07) |
 | `chung_chi.py` | ✅ hoàn thành (2026-12-27 15:23) | 
 | `sinh_smt2.py` | ✅ hoàn thành (2026-12-28 21:09) |
 | `sinh_lean.py`, `test_lean.py` | ✅ hoàn thành (2026-12-28 22:47) |
@@ -274,7 +308,21 @@ Thư mục `lean/` dùng Lean 4.37.1 theo `lean-toolchain`, không cần Mathlib
 
 ## Chấm tự động (CI)
 
-Mỗi lần push lên `main` hoặc mở/cập nhật pull request, GitHub Actions cài thư viện bằng pip, tải và chuyển đổi ba bộ NIST, dùng thử thư viện từ ngoài repo, chạy `python3 cong_cu/cham.py` rồi chạy mọi test bằng Pytest. Pytest chạy trên màn hình ảo, nên cửa sổ giao diện được mở và bấm phím thật. Bước tải và đổi dữ liệu có `continue-on-error: true` để CI vẫn kiểm tra phần còn lại khi NIST không truy cập được. Bảng kết quả hiện ở trang Summary của lần chạy (tab **Actions**). Chạy trên máy cũng được: `python3 cong_cu/cham.py` (cần Python ≥ 3.10; Z3 và Pytest không bắt buộc).
+Mỗi lần push lên `main` hoặc mở, cập nhật pull request, GitHub Actions chạy năm mục:
+
+| Mục | Máy | Việc |
+|---|---|---|
+| Chấm từng file | Ubuntu, Python 3.14 và 3.10 | cài gói, tải số liệu NIST, chấm từng file, chạy mọi test |
+| Windows | Windows Server 2025, Python 3.10 và 3.14 | cài gói, chấm từng file, chạy mọi test |
+| macOS | macOS 26, Python 3.13 (Tk 8.6) và 3.14 (Tk 9) | như Windows, thêm Lean 4 |
+| Docker | máy Intel và máy ARM | dựng ảnh, in báo cáo, chạy mọi test trong ảnh, mở giao diện |
+| Lean 4 kiểm chứng minh | Ubuntu, Windows | biên dịch chứng minh, chạy `test_lean.py` với cả ba bộ NIST |
+
+Z3 4.13.3 chạy thật trên cả ba hệ điều hành và trong Docker. Cửa sổ giao diện cũng được mở và bấm phím thật, riêng Linux và Docker mở trên màn hình ảo. Để CI không tự đỏ khi code không đổi, phiên bản hệ điều hành, Z3, Lean, Pytest và ảnh nền Docker được ghi cố định, và Z3, elan tải về phải khớp mã SHA-256. Riêng Python lấy bản vá mới nhất của từng nhánh. Khi trang NIST không truy cập được, các test cần số liệu đó được bỏ qua, phần còn lại vẫn chạy.
+
+GitHub có lúc thiếu máy macOS nên mục macOS phải chờ lâu, có khi bị huỷ. Khi đó mở lần chạy và bấm **Re-run failed jobs**.
+
+Bảng kết quả chấm hiện ở trang Summary của lần chạy (tab **Actions**). Chạy trên máy cũng được: `python3 cong_cu/cham.py` (cần Python ≥ 3.10; Z3 và Pytest không bắt buộc).
 
 | Kết quả | Nghĩa |
 |---|---|
@@ -310,7 +358,7 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `z3/toi_uu.smt2` | bài toán Z3 cho ví dụ 4 điểm |
 | `lean/ToiUu.lean` | chứng minh Lean cho ví dụ 4 điểm |
 
-`du_lieu/NGUON.md` không được chấm. CI **Chấm từng file** kiểm nội dung file Lean. CI **Lean 4 kiểm chứng minh** biên dịch ví dụ 4 điểm và chạy `test_lean.py` trên Linux, Windows và macOS.
+`du_lieu/NGUON.md` không được chấm. CI **Chấm từng file** kiểm nội dung file Lean. Hai mục **Lean 4 kiểm chứng minh** và **macOS** biên dịch ví dụ 4 điểm và chạy `test_lean.py`.
 
 ## Bản tham khảo đã có: `rational_regression/`
 
