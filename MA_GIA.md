@@ -25,7 +25,8 @@ Viết theo mã giả của Cambridge IGCSE Computer Science 0478, [bản 2026�
 - `←` là gán, `=` là so sánh bằng, `<>` là khác.
 - `REAL` là phân số chính xác (`Fraction` trong Python), cộng trừ nhân chia không làm tròn. Riêng hàm giải ở mục 7, `REAL` là `float`.
 - Mảng đánh số từ 1, nên `W[1]` là hệ số chặn w₀ và `W[2]` là w₁. List trong Python đánh số từ 0.
-- Chuẩn cho mỗi thủ tục tối đa ba tham số, nên các bảng số nằm ở biến chung.
+- Chuẩn cho mỗi thủ tục tối đa ba tham số, nên các bảng số nằm ở biến chung, có chỗ kết quả ghi đè lên đầu vào. Code thì trả về kết quả mới, không sửa đầu vào.
+- Vài phép tính được gộp cho gọn, ví dụ mục 4 dùng lại phần dư để tính SSE. Kết quả vẫn giống code.
 - `CALL BaoLoi("…")` dừng việc đang làm và báo lý do. Chuẩn không có lệnh này, trong Python đó là ném lỗi.
 - Chữ nằm giữa `<` và `>` trong lệnh `OUTPUT` mô tả phần lặp lại cho từng hệ số hoặc từng điểm.
 - Mã giả có `IF`, còn code của nhóm thì không. [Mục 14](#14-code-thay-if-bằng-gì) cho biết code viết thay bằng gì.
@@ -189,7 +190,8 @@ Trong code: `hoi_quy.py`, các hàm `ma_tran_X`, `vector_y`, `tich_vo_huong` và
 PROCEDURE HoiQuy
     DECLARE J : INTEGER
     CALL DungXY
-    CALL LapHe
+    CALL LapVeTrai
+    CALL LapVePhai
     CALL Giai(P)
     SoHeSo ← P
     FOR J ← 1 TO P
@@ -212,14 +214,21 @@ PROCEDURE DungXY
     NEXT I
 ENDPROCEDURE
 
-// Lập A = XᵀX và B = Xᵀy
-PROCEDURE LapHe
+// A = XᵀX
+PROCEDURE LapVeTrai
     DECLARE I : INTEGER
     DECLARE J : INTEGER
     FOR I ← 1 TO P
         FOR J ← 1 TO P
             A[I, J] ← TichHaiCot(I, J)
         NEXT J
+    NEXT I
+ENDPROCEDURE
+
+// B = Xᵀy
+PROCEDURE LapVePhai
+    DECLARE I : INTEGER
+    FOR I ← 1 TO P
         B[I] ← TichCotVoiY(I)
     NEXT I
 ENDPROCEDURE
@@ -337,10 +346,7 @@ FUNCTION KiemChung RETURNS BOOLEAN
     DECLARE I : INTEGER
     DECLARE J : INTEGER
     CALL DungXY
-    IF SoHeSo <> P
-      THEN
-        CALL BaoLoi("nghiệm sai số phần tử")
-    ENDIF
+    CALL KiemSoHeSo
     CALL TinhPhanDu
     BangKhong ← TRUE
     FOR J ← 1 TO P
@@ -355,6 +361,13 @@ FUNCTION KiemChung RETURNS BOOLEAN
     NEXT J
     RETURN BangKhong
 ENDFUNCTION
+
+PROCEDURE KiemSoHeSo
+    IF SoHeSo <> P
+      THEN
+        CALL BaoLoi("nghiệm sai số phần tử")
+    ENDIF
+ENDPROCEDURE
 
 // PhanDu = Xw - y
 PROCEDURE TinhPhanDu
@@ -398,6 +411,8 @@ Trong code: `nhap_du_lieu.py`, hàm `doc`.
 - **Ra:** `DuLieu`, `N` và `SoO`.
 
 Bốn việc nhỏ dùng sẵn của Python: `HetFile` cho biết đã đọc hết file chưa, `DemO` đếm số ô của một hàng, `LayO` lấy một ô và bỏ khoảng trắng hai đầu, `PhanSo` đổi chữ như `0.1`, `1/3`, `-2` thành phân số hoặc báo lỗi nếu không phải số.
+
+`READFILE` ở đây đọc một hàng CSV, nên ô nằm trong ngoặc kép có thể trải qua nhiều dòng của file. Thiếu ngoặc đóng thì báo lỗi. Dấu BOM ở đầu file được bỏ qua. Khi số cột khác tiêu đề, code báo kèm tên file, số dòng, số cột đang có và số cột cần.
 
 ```
 DECLARE SoCot : INTEGER                        // số cột theo tiêu đề, 0 là chưa gặp tiêu đề
@@ -463,7 +478,13 @@ Trong code: `kiem_rang_buoc.py`, hàm `kiem_tra_tep`.
 - **Vào:** tên một file Python.
 - **Ra:** danh sách chỗ vi phạm xếp theo số dòng, rỗng khi file sạch.
 
-`DungCay` đọc file thành cây cú pháp bằng module `ast` có sẵn, không chạy file đó. Mỗi nút của cây có loại và số dòng. Riêng `IfTrongComprehension` và `ElseKhongCoIf` là hai loại nhóm tự đánh dấu, vì `ast` không có nút riêng cho chúng. `XepTheoDong` xếp danh sách lỗi theo số dòng.
+`DungCay` đọc file thành cây cú pháp bằng module `ast` có sẵn, không chạy file đó, rồi ghi ra danh sách các nút cần xét, mỗi nút có loại và số dòng. File sai cú pháp thì nó chỉ đặt `DongSaiCuPhap`, và code ghi thêm lời báo của Python.
+
+- `import a, b` cho hai nút `Import`. `from x import y` cho một nút `Import` với tên gói x.
+- Mỗi điều kiện `if` trong comprehension cho một nút `IfTrongComprehension`.
+- Nhánh `else` của vòng lặp hoặc `try` cho một nút `ElseKhongCoIf`, số dòng là dòng có chữ `else`. `ast` không có nút riêng cho chữ này nên code phải tự dò.
+
+`XepTheoDong` xếp danh sách lỗi theo số dòng, cùng dòng thì theo mô tả.
 
 ```
 DECLARE SoNut : INTEGER
@@ -536,6 +557,7 @@ PROCEDURE KiemGoiHam(I : INTEGER)
       "eval" : CALL KiemMaDong(I)
       "exec" : CALL KiemMaDong(I)
       "__import__" : CALL KiemImportDong(I)
+      "importlib.__import__" : CALL KiemImportDong(I)
       "importlib.import_module" : CALL KiemImportDong(I)
     ENDCASE
 ENDPROCEDURE
@@ -550,13 +572,13 @@ PROCEDURE KiemImportDong(I : INTEGER)
 ENDPROCEDURE
 ```
 
-- `TenThat` thay bí danh bằng tên gốc. Ví dụ sau dòng `D = dict` thì `D()` vẫn bị bắt là `dict()`.
-- `KiemMaDong` lấy đoạn mã viết trong ngoặc của `eval` hoặc `exec` rồi kiểm lại bằng chính các bước trên, vẫn không chạy đoạn mã đó.
-- `TenGoi` là tên gói trong câu `import`, hoặc trong ngoặc của `__import__` và `importlib.import_module`.
+- `TenThat` thay bí danh bằng tên gốc, theo lần gán gần nhất ở phía trên. Sau dòng `D = dict` thì `D()` vẫn bị bắt là `dict()`. Tham số của hàm che tên bên ngoài, ra khỏi hàm, lớp hoặc lambda thì tên cũ có hiệu lực lại. `getattr(builtins, "set")` và `vars(builtins)["set"]` cũng được hiểu là `set`.
+- `KiemMaDong` lấy đoạn mã viết sẵn trong ngoặc của `eval` hoặc `exec` rồi kiểm lại bằng chính các bước trên, vẫn không chạy đoạn mã đó. Đoạn mã nằm trong biến, như `exec(ma)`, thì không kiểm được.
+- `TenGoi` là tên gói trong câu `import`, hoặc trong ngoặc của ba hàm import động. `LaThuVienChuan` và `LaGoiNoiBo` chỉ xét phần trước dấu chấm đầu tiên của tên đó.
 
 ## 7. Đối chiếu với float
 
-Trong code: `doi_chieu_float.py`, các hàm `hoi_quy_float` và `do_lech`.
+Trong code: `doi_chieu_float.py`, các hàm `doi_chieu_float`, `hoi_quy_float` và `do_lech`.
 
 - **Vào:** cùng `DuLieu` như mục 2.
 - **Ra:** nghiệm tính bằng `float`, rồi độ lệch của nó so với nghiệm chính xác.
@@ -569,6 +591,16 @@ DECLARE Hieu : ARRAY[1:11] OF REAL
 DECLARE Lech : ARRAY[1:11] OF REAL             // độ lệch của từng hệ số
 DECLARE LechDuDoan : REAL                      // độ lệch dự đoán lớn nhất trên các điểm
 DECLARE LechSse : REAL
+
+PROCEDURE DoiChieuFloat
+    DECLARE J : INTEGER
+    CALL HoiQuy                                // nghiệm chính xác của mục 2 làm mốc
+    FOR J ← 1 TO P
+        V[1, J] ← W[J]
+    NEXT J
+    CALL HoiQuyFloat                           // đặt V[2, …]
+    CALL DoLech
+ENDPROCEDURE
 
 PROCEDURE HoiQuyFloat
     DECLARE J : INTEGER
@@ -640,6 +672,8 @@ FUNCTION SseCua(K : INTEGER) RETURNS REAL
 ENDFUNCTION
 ```
 
+Chốt bằng 0 trong `HoiQuyFloat` chỉ cho biết cách giải bằng `float` đã hỏng, X vẫn có thể đủ hạng. Khi đó code in lý do, còn nghiệm chính xác đã in trước rồi.
+
 **Ví dụ bốn điểm.** Nghiệm `float` là (0.9000000000000004, 0.8999999999999998). Nó chỉ lệch nhiều nhất 3,55 · 10⁻¹⁶, nhưng Xᵀr khác 0 nên mục 4 trả `FALSE`. Với bộ đa thức bậc 3 theo năm, cùng cách giải đó làm w₀ lệch 36,35%.
 
 **Vì sao đo bằng phân số.** Mỗi số `float` cũng là một phân số có mẫu là luỹ thừa của 2, nên đổi sang phân số không mất gì. Đo thẳng bằng `float` thì phép trừ lại làm tròn thêm lần nữa.
@@ -699,16 +733,26 @@ PROCEDURE VeThangGoc
     DECLARE J : INTEGER
     FOR J ← 2 TO SoHeSo
         W[J] ← W[J] / Khoang[J - 1]
-        W[1] ← W[1] - Moc[J - 1] * W[J]
     NEXT J
+    W[1] ← W[1] - TongMocNhanW()
 ENDPROCEDURE
+
+FUNCTION TongMocNhanW RETURNS REAL
+    DECLARE Tong : REAL
+    DECLARE J : INTEGER
+    Tong ← 0.0
+    FOR J ← 2 TO SoHeSo
+        Tong ← Tong + Moc[J - 1] * W[J]
+    NEXT J
+    RETURN Tong
+ENDFUNCTION
 ```
 
-Bản `float` của code cộng các tích `Moc[J - 1] * W[J]` bằng `math.fsum`, còn lại giống hệt.
+Code chạy các bước này cho cả phân số lẫn `float`. Bản `float` cộng trong `TongMocNhanW` bằng `math.fsum`, chỉ làm tròn một lần ở cuối. Phải cộng hết rồi mới trừ khỏi `W[1]`: với W = (1, 1, 1), mốc (10¹⁶, −10¹⁶) và khoảng (1, 1), `float` trừ dần từng tích ra 0, còn cộng trước rồi trừ ra đúng 1.
 
 **Ví dụ bốn điểm.** x = 0, 1, 2, 3 có mốc 0 và khoảng 3, nên đổi thành 0, 1/3, 2/3, 1. Hồi quy trên dữ liệu mới ra (9/10, 27/10). Về thang cũ thì w₁ = 27/10 : 3 = 9/10 và w₀ = 9/10 − 0 · 9/10 = 9/10, trùng với mục 2.
 
-**Vì sao đúng.** Thay z = (x − mốc) / khoảng vào mô hình rồi gom theo x thì được đúng hai phép gán trong `VeThangGoc`. Với phân số, giải trên thang nào cũng ra cùng một nghiệm. Với `float` thì không: ở bộ bậc 3, chuẩn hoá trước làm độ lệch của w₀ giảm từ 36,35% xuống 0,0118%.
+**Vì sao đúng.** Thay z = (x − mốc) / khoảng vào mô hình rồi gom theo x thì được đúng các phép gán trong `VeThangGoc`. Với phân số, giải trên thang nào cũng ra cùng một nghiệm. Với `float` thì không: ở bộ bậc 3, chuẩn hoá trước làm độ lệch của w₀ giảm từ 36,35% xuống 0,0118%.
 
 ## 9. Hỏi Z3
 
@@ -724,6 +768,7 @@ PROCEDURE SinhSmt2
     DECLARE I : INTEGER
     DECLARE J : INTEGER
     CALL DungXY
+    CALL KiemSoHeSo
     OUTPUT "; Có nghiệm v khác w nào mà SSE(v) <= SSE(w) không?"
     OUTPUT "; unsat: không có, w là nghiệm tối ưu duy nhất."
     OUTPUT "(set-logic QF_NRA)"
@@ -753,7 +798,8 @@ ENDFUNCTION
 ```
 
 - `TongTheoV(I)` viết dự đoán của điểm I theo v. Với điểm (1, 2) đó là `(+ v0 (* 1 v1))`.
-- `GoiZ3` đưa bài toán vừa sinh cho chương trình `z3` kèm hạn giờ, rồi nhận lại một chữ: `unsat`, `sat`, `unknown`, hoặc `timeout` khi hết giờ. Máy chưa cài Z3 thì báo lỗi.
+- `GoiZ3` đưa bài toán vừa sinh vào đầu vào chuẩn của chương trình `z3` kèm hạn giờ, rồi nhận lại một chữ: `unsat`, `sat`, `unknown`, hoặc `timeout` khi hết giờ. Máy chưa cài Z3, hoặc Z3 thoát với mã khác 0, thì báo lỗi.
+- Code trả câu trả lời kèm phiên bản Z3.
 
 **Ví dụ bốn điểm.** Với w = (9/10, 9/10), Z3 trả `unsat`. Với w = (1, 1), Z3 trả `sat`.
 
@@ -771,6 +817,7 @@ DECLARE NghichDao : ARRAY[1:11, 1:11] OF REAL  // nghịch đảo của XᵀX
 
 PROCEDURE SinhLean
     CALL DungXY
+    CALL KiemSoHeSo
     CALL TinhPhanDu
     CALL TinhNghichDao
     OUTPUT <phần 1: định nghĩa và hai định lý tổng quát, giống nhau cho mọi bộ>
@@ -781,7 +828,7 @@ PROCEDURE SinhLean
     OUTPUT "theorem M_nghich_dao : M.map (XtX duLieu) = ", <ma trận đơn vị>, " := by decide +kernel"
     OUTPUT "theorem gia_tri : SSE duLieu w = ", TinhSse(), " := by decide +kernel"
     OUTPUT <theorem toi_uu: với mọi v, SSE(w) ≤ SSE(v)>
-    OUTPUT <theorem duy_nhat: SSE(v) ≤ SSE(w) thì v = w>
+    OUTPUT <theorem duy_nhat: với mọi v có đúng P số, SSE(v) ≤ SSE(w) thì v = w>
     OUTPUT "#print axioms toi_uu"
     OUTPUT "#print axioms duy_nhat"
 ENDPROCEDURE
@@ -790,7 +837,7 @@ ENDPROCEDURE
 PROCEDURE TinhNghichDao
     DECLARE I : INTEGER
     DECLARE J : INTEGER
-    CALL LapHe
+    CALL LapVeTrai
     FOR J ← 1 TO P
         FOR I ← 1 TO P
             B[I] ← 0.0
@@ -816,8 +863,10 @@ FUNCTION ChayLean(Giay : INTEGER) RETURNS STRING
 ENDFUNCTION
 ```
 
-- `GoiLean` hỏi phiên bản Lean trước, rồi mới đưa file cho `lean` biên dịch. Máy chưa cài Lean, Lean không khởi động được hoặc quá giờ thì báo lỗi, coi như chưa kiểm.
+- Định lý `duy_nhat` cần điều kiện v có đúng P số. Thêm số thừa vào cuối w thì SSE không đổi, vì phép nhân hai dãy trong Lean dừng khi hết dãy ngắn hơn.
+- `GoiLean` hỏi phiên bản Lean trước, rồi đưa văn bản vừa sinh vào đầu vào chuẩn của `lean` để biên dịch. Máy chưa cài Lean, Lean không khởi động được hoặc quá giờ thì báo lỗi, coi như chưa kiểm.
 - `TienDeHopLe` đọc kết quả của `#print axioms`: định lý phải có đúng một danh sách, và danh sách chỉ gồm `propext`, `Classical.choice`, `Quot.sound`. Chứng minh còn bỏ dở sẽ lòi ra `sorryAx` ở đây.
+- Code trả kết luận kèm phiên bản và toàn bộ những gì Lean in ra.
 
 **Ví dụ bốn điểm.** Nghịch đảo của XᵀX là [[7/10, −3/10], [−3/10, 1/5]]. Lean biên dịch xong, cả hai định lý chỉ dùng ba tiên đề trên.
 
@@ -857,18 +906,20 @@ PROCEDURE DoiTep(TenGoc : STRING, TenCsv : STRING, Bac : INTEGER)
 ENDPROCEDURE
 ```
 
-- `TimMucData` tìm dòng dạng `Data (lines 61 to 142)` ở đầu file để đặt `DongDau` và `DongCuoi`. Không thấy dòng đó, hoặc file thiếu dòng, thì báo lỗi.
-- `DoiHangNist` chuyển y từ đầu hàng xuống cuối và giữ nguyên cách viết các số. Với đa thức bậc k, nó tính thêm x², x³, …, xᵏ bằng phân số. Hàng thiếu hoặc thừa cột thì báo lỗi.
-- File CSV chỉ được mở để ghi khi mọi hàng đã đổi xong, nên gặp lỗi giữa chừng không để lại file dở dang.
+- Mã SHA-256 được kiểm trên file nguyên gốc, đúng rồi mới đọc thành chữ.
+- `TimMucData` tìm dòng dạng `Data (lines 61 to 142)` ở đầu file để đặt `DongDau` và `DongCuoi`. Không thấy dòng đó, phạm vi dòng không hợp lệ, hoặc file thiếu dòng, thì báo lỗi.
+- `DoiHangNist` chuyển y từ đầu hàng xuống cuối và giữ nguyên cách viết các số. Với đa thức bậc k, nó tính thêm x², x³, …, xᵏ bằng phân số. Mọi hàng phải có số cột bằng hàng dữ liệu đầu tiên, ít nhất hai cột, và đúng một biến x khi bậc lớn hơn 1.
+- File CSV chỉ được mở để ghi khi mọi hàng đã đổi xong, nên số liệu sai không để lại file dở dang.
 
 ## 12. Chạy cả quy trình
 
-Trong code: `main.py`, các hàm `chay_mot_tep`, `giai_va_kiem_chung`, `ghi_chung_minh` và `chay`.
+Trong code: `main.py`, các hàm `chay`, `chay_mot_tep`, `giai_va_kiem_chung`, `ghi_chung_minh` và `main`.
 
 - **Vào:** các file CSV ghi sau tên lệnh. Không ghi gì thì chạy ví dụ bốn điểm rồi mọi CSV trong `du_lieu/`.
 - **Ra:** kết quả từng bộ và kết luận chung.
 
 ```
+DECLARE SoThamSo : INTEGER                     // số file ghi sau tên lệnh
 DECLARE SoFile : INTEGER
 DECLARE TenCacFile : ARRAY[1:100] OF STRING
 DECLARE SoPhanChuaDat : INTEGER
@@ -876,115 +927,251 @@ DECLARE SoPhanChuaDat : INTEGER
 PROCEDURE Chay
     DECLARE I : INTEGER
     SoPhanChuaDat ← 0
+    CALL LapDanhSachFile
     FOR I ← 1 TO SoFile
-        CALL ChayMotFile(TenCacFile[I])
+        CALL GhiNhan(ChayMotFile(TenCacFile[I]))
     NEXT I
-    IF NOT MoiFileDungQuyTac()                 // mục 6 cho mọi file .py của nhóm
-      THEN
-        SoPhanChuaDat ← SoPhanChuaDat + 1
-    ENDIF
-    IF NOT PytestDat()
-      THEN
-        SoPhanChuaDat ← SoPhanChuaDat + 1
-    ENDIF
+    CALL GhiNhan(MoiFileDungQuyTac())          // mục 6 cho từng file .py của gói
+    CALL GhiNhan(PytestDat())                  // chạy kiem_tra.py bằng Pytest
     IF SoPhanChuaDat = 0
       THEN
         OUTPUT "KẾT LUẬN: mọi phần đã chạy đều đạt"
       ELSE
-        OUTPUT "KẾT LUẬN: chưa đạt"
+        OUTPUT "KẾT LUẬN: chưa đạt ở: ", <tên các phần chưa đạt>
     ENDIF
 ENDPROCEDURE
 
-PROCEDURE ChayMotFile(TenFile : STRING)
-    CALL DocFile(TenFile)
-    IF N = 0
+PROCEDURE LapDanhSachFile
+    IF SoThamSo > 0
       THEN
-        CALL BaoLoi("cần ít nhất một hàng dữ liệu sau tiêu đề")
-    ENDIF
-    IF DuHangCot()
-      THEN
-        CALL GiaiVaKiemChung(TenFile)
+        CALL LayFileTuDongLenh
       ELSE
-        OUTPUT "Thiếu hạng, nghiệm tối ưu không duy nhất"
+        TenCacFile[1] ← "vi_du_4_diem.csv"     // ví dụ bốn điểm, ghi ra thư mục tạm
+        SoFile ← 1
+        CALL ThemFileTrongDuLieu               // mọi CSV trong du_lieu/, theo thứ tự tên
     ENDIF
 ENDPROCEDURE
 
-PROCEDURE GiaiVaKiemChung(TenFile : STRING)
-    CALL HoiQuy
-    CALL TinhPhanDu
-    OUTPUT "Nghiệm w: ", <W>
-    OUTPUT "SSE: ", TinhSse()
-    IF KiemChung()
+PROCEDURE GhiNhan(Dat : BOOLEAN)
+    IF NOT Dat
       THEN
-        OUTPUT "Kiểm chứng: ĐÚNG"
-        CALL GhiChungMinh(TenFile)             // ghi kết quả của mục 9 và mục 10 vào chung_minh/
-      ELSE
-        OUTPUT "Kiểm chứng: SAI"
         SoPhanChuaDat ← SoPhanChuaDat + 1
     ENDIF
 ENDPROCEDURE
 ```
 
-- Trong `ChayMotFile`, `BaoLoi` chỉ dừng file đang xét. Code in lý do, tính file đó là chưa đạt rồi chạy file kế tiếp.
+Một file CSV đi qua các bước sau. `BaoLoi` ở bất kỳ bước nào làm `ChayMotFile` in lý do và trả `FALSE`, rồi `Chay` làm tiếp file kế.
+
+```
+// FALSE khi file hỏng hoặc nghiệm không qua kiểm chứng
+FUNCTION ChayMotFile(TenFile : STRING) RETURNS BOOLEAN
+    DECLARE DuHang : BOOLEAN
+    DECLARE Dat : BOOLEAN
+    OUTPUT "Bộ dữ liệu: ", TenFile
+    CALL DocFile(TenFile)
+    IF N = 0
+      THEN
+        CALL BaoLoi("cần ít nhất một hàng dữ liệu sau tiêu đề")
+    ENDIF
+    DuHang ← DuHangCot()
+    OUTPUT "Số điểm: ", N
+    Dat ← TRUE
+    IF DuHang
+      THEN
+        OUTPUT "Hạng cột: đủ hạng, nghiệm tối ưu duy nhất"
+        Dat ← GiaiVaKiemChung()
+      ELSE
+        OUTPUT "Hạng cột: thiếu hạng, nghiệm tối ưu không duy nhất"
+    ENDIF
+    IF DuHang AND Dat
+      THEN
+        CALL GhiChungMinh(TenFile)
+    ENDIF
+    RETURN Dat
+ENDFUNCTION
+
+FUNCTION GiaiVaKiemChung RETURNS BOOLEAN
+    DECLARE Dung : BOOLEAN
+    CALL HoiQuy
+    Dung ← KiemChung()
+    OUTPUT "Nghiệm w: ", <W>
+    OUTPUT "Mô hình: ", <y = w0 + w1·x1 + … với các số của W>
+    OUTPUT "SSE: ", TinhSse()
+    IF Dung
+      THEN
+        OUTPUT "Kiểm chứng: ĐÚNG"
+      ELSE
+        OUTPUT "Kiểm chứng: SAI"
+    ENDIF
+    RETURN Dung
+ENDFUNCTION
+```
+
+- `GhiChungMinh` ghi văn bản của mục 9 và mục 10 thành `<tên>.smt2` và `<tên>.lean` trong `chung_minh/`. Bước này chưa chạy Z3 hay Lean. Không ghi được thì chỉ báo, vì nghiệm vẫn đúng.
 - Bộ thiếu hạng không phải lỗi. Chương trình chỉ báo nghiệm không duy nhất và không giải.
-- Thư mục `chung_minh/` không ghi được thì chỉ báo, vì nghiệm vẫn đúng.
-- Máy chưa cài Pytest thì bỏ qua phần test, không tính là chưa đạt.
+- `PytestDat` coi như đạt khi máy chưa cài Pytest, hoặc khi chính Pytest đang gọi chương trình này.
+- Chương trình thoát với mã 0 khi mọi phần đều đạt, mã 1 khi có phần chưa đạt.
 
 ## 13. Giao diện
 
 Trong code: `giao_dien.py` là cửa sổ, `trang.py` là nội dung các trang và các lệnh.
 
 - **Vào:** phím bấm và lệnh gõ ở dòng `hoi_quy>`.
-- **Ra:** một trong các trang, vẽ lại sau mỗi lệnh.
+- **Ra:** một trong bảy trang, vẽ lại sau mỗi lệnh.
+
+| Trang | Nội dung |
+|---|---|
+| 1 | Trước và sau: mục 7 đặt cạnh mục 2, kèm kiểm chứng của mục 4 cho cả hai. `float` không giải được thì cột đó ghi "không giải được", lý do ở dưới bảng. |
+| 2 | Từng bước khử của mục 1. Bỏ qua phép đổi hàng với chính nó và phép chia cho 1. Các phép trừ hàng của cùng một cột gộp thành một bước. |
+| 3 | Chứng minh: r và Xᵀr như mục 4, rồi phần "vì sao đúng" của mục đó viết bằng số thật. |
+| 4 | Thử nghiệm: SSE của nghiệm người xem gõ, so với SSE(w). |
+| 5 | Danh sách lệnh. |
+| 6, 7 | Z3 và Lean: câu trạng thái và nguyên văn đã đưa cho chương trình đó. |
 
 ```
-DECLARE Trang : INTEGER                        // 1 trước và sau, 2 từng bước, 3 chứng minh, 6 Z3, 7 Lean
-DECLARE DangChay : BOOLEAN                     // Z3 hoặc Lean đang chạy ở nền
+DECLARE BoDangXem : INTEGER                    // bộ dữ liệu đang xem
+DECLARE Trang : INTEGER
+DECLARE Buoc : INTEGER                         // bước đang xem ở trang 2
+DECLARE TrangTruoc : INTEGER                   // trang để quay về khi đóng trang 5
+DECLARE Xong : BOOLEAN
+// DangChay ghi theo bộ và theo máy (1 là Z3, 2 là Lean), ban đầu đều FALSE
+DECLARE DangChay : ARRAY[1:100, 1:2] OF BOOLEAN
 
 PROCEDURE MoCuaSo
-    DECLARE Lenh : STRING
-    Trang ← 1
-    DangChay ← FALSE
+    DECLARE Dong : STRING
+    CALL NapBoCoSan                            // ba ví dụ, rồi mọi CSV trong du_lieu/
+    BoDangXem ← 1
+    CALL DenTrang(1, 1)
+    CALL MoFileTuDongLenh                      // như lệnh mo cho từng file ghi sau tên lệnh
+    Xong ← FALSE
     REPEAT
         CALL VeTrang
-        INPUT Lenh
-        CALL LamLenh(Lenh)
-    UNTIL Lenh = "thoat"
+        INPUT Dong
+        CALL LamLenh(TenLenh(Dong), ThamSo(Dong))
+    UNTIL Xong
 ENDPROCEDURE
 
-PROCEDURE LamLenh(Lenh : STRING)
-    CASE OF Lenh
-      "" : CALL Tiep                           // Enter: bước kế, hết bước thì sang trang kế
+PROCEDURE DenTrang(TrangMoi : INTEGER, BuocMoi : INTEGER)
+    Trang ← TrangMoi
+    Buoc ← BuocMoi
+ENDPROCEDURE
+
+PROCEDURE LamLenh(Ten : STRING, ThamSoLenh : STRING)
+    CASE OF Ten
+      "" : CALL Tiep                           // chỉ bấm Enter
+      "tiep" : CALL Tiep
       "lui" : CALL Lui
-      "1" : Trang ← 1
-      "2" : Trang ← 2
-      "3" : Trang ← 3
-      "bo" : CALL DoiBo                        // sang bộ dữ liệu kế tiếp
-      "mo" : CALL ChonFileCsv                  // rồi đọc như mục 5
-      "thu" : CALL ThuNghiem                   // so SSE của nghiệm người xem gõ với SSE(w)
-      "z3" : CALL ChoMayKiem(6)
-      "lean" : CALL ChoMayKiem(7)
-      "giup" : CALL HienCacLenh
-      "thoat" : CALL DongCuaSo
-      OTHERWISE OUTPUT "Không có lệnh này. Gõ giup để xem các lệnh."
+      "1" : CALL DenTrang(1, 1)
+      "2" : CALL DenTrang(2, 1)
+      "3" : CALL DenTrang(3, 1)
+      "bo" : CALL DoiBo(ThamSoLenh)
+      "mo" : CALL MoFile(ThamSoLenh)
+      "thu" : CALL ThuNghiem(ThamSoLenh)
+      "z3" : CALL ChoMayKiem(1)
+      "lean" : CALL ChoMayKiem(2)
+      "giup" : CALL MoTrangLenh
+      "?" : CALL MoTrangLenh
+      "thoat" : Xong ← TRUE
+      OTHERWISE OUTPUT "Không có lệnh ", Ten, ". Gõ giup để xem các lệnh."
+    ENDCASE
+ENDPROCEDURE
+```
+
+- `TenLenh` lấy chữ đầu của dòng, bỏ dấu và đổi thành chữ thường, nên `Thử` hay `THOÁT` đều được. `ThamSo` là phần còn lại, ví dụ `2` trong `bo 2`.
+- `DoiBo` nhận số thứ tự hoặc một phần tên bộ, để trống là bộ kế tiếp, không có thì báo các bộ hiện có. Đang ở trang 4 thì về trang 3, vì nghiệm thử của bộ cũ không còn dùng được. Đang ở trang 2 thì về bước 1.
+- `MoFile` đọc file như mục 5 rồi chuyển sang xem bộ đó, để trống thì hiện hộp chọn file. File hỏng hoặc thiếu hạng thì báo lý do và giữ nguyên bộ đang xem.
+- `ThuNghiem` cần đúng P số. Đúng thì sang trang 4, sai thì báo và đứng yên.
+- Tab và Shift+Tab đổi bộ ngay. Khi dòng lệnh đang trống, phím 1, 2, 3 đổi trang ngay, phím mũi tên phải và trái làm như `tiep` và `lui`.
+- Máy không mở được cửa sổ thì chương trình báo lý do và thoát với mã 1.
+
+Đi tới và đi lui giữa các trang, với `SoBuoc()` là số bước khử của bộ đang xem:
+
+```
+PROCEDURE Tiep
+    CASE OF Trang
+      1 : CALL DenTrang(2, 1)
+      2 : CALL BuocKe
+      3 : OUTPUT "Hết ba trang. Bấm Tab để xem bộ khác, 1 để về đầu."
+      5 : Trang ← TrangTruoc
+      OTHERWISE CALL DenTrang(3, 1)            // trang 4, 6 và 7
     ENDCASE
 ENDPROCEDURE
 
-PROCEDURE ChoMayKiem(TrangMoi : INTEGER)
-    Trang ← TrangMoi
-    IF NOT DangChay
+PROCEDURE BuocKe
+    IF Buoc < SoBuoc()
       THEN
-        DangChay ← TRUE
-        CALL ChayNen(TrangMoi)                 // mục 9 hoặc mục 10, xong thì đặt DangChay ← FALSE
+        Buoc ← Buoc + 1
+      ELSE
+        CALL DenTrang(3, 1)
     ENDIF
+ENDPROCEDURE
+
+PROCEDURE Lui
+    CASE OF Trang
+      2 : CALL BuocTruoc
+      3 : CALL DenTrang(2, SoBuoc())
+      4 : CALL DenTrang(3, 1)
+      5 : Trang ← TrangTruoc
+      6 : CALL DenTrang(3, 1)
+      7 : CALL DenTrang(3, 1)
+    ENDCASE                                    // trang 1 thì đứng yên
+ENDPROCEDURE
+
+PROCEDURE BuocTruoc
+    IF Buoc > 1
+      THEN
+        Buoc ← Buoc - 1
+      ELSE
+        CALL DenTrang(1, 1)
+    ENDIF
+ENDPROCEDURE
+
+PROCEDURE MoTrangLenh
+    IF Trang <> 5
+      THEN
+        TrangTruoc ← Trang
+    ENDIF
+    Trang ← 5
 ENDPROCEDURE
 ```
 
-- Trang 1 đặt kết quả của mục 7 cạnh mục 2, kèm kiểm chứng của mục 4 cho cả hai.
-- Trang 2 đi qua từng phép đổi hàng, chia hàng và trừ hàng của mục 1.
-- Trang 3 tính r và Xᵀr như mục 4, rồi viết ra phần "vì sao đúng" của mục đó bằng số thật.
-- Z3 và Lean chạy ở nền nên trong lúc chờ vẫn gõ lệnh được. Cứ 0,2 giây cửa sổ ngó lại một lần, câu trạng thái có đổi thì vẽ lại trang.
-- Code nhớ `DangChay` riêng cho từng bộ dữ liệu và từng chương trình, nên Z3 và Lean chạy cùng lúc được.
+Cho Z3 hoặc Lean kiểm bộ đang xem:
+
+```
+PROCEDURE ChoMayKiem(May : INTEGER)
+    CALL DenTrang(5 + May, 1)
+    IF NOT DangChay[BoDangXem, May]
+      THEN
+        DangChay[BoDangXem, May] ← TRUE
+        CALL ChayNen(BoDangXem, May)           // mục 9 hoặc 10, xong thì đặt lại thành FALSE
+    ENDIF
+ENDPROCEDURE
+
+// Câu trạng thái ở trang 3, 6 và 7
+FUNCTION CauTrangThai(May : INTEGER) RETURNS STRING
+    DECLARE Cau : STRING
+    IF DangChay[BoDangXem, May]
+      THEN
+        Cau ← "đang chạy"
+      ELSE
+        Cau ← KetQuaVuaChay(May)
+        IF Cau = ""
+          THEN
+            Cau ← KetQuaDaLuu(May)
+        ENDIF
+        IF Cau = ""
+          THEN
+            Cau ← LyDoChuaKiem(May)
+        ENDIF
+    ENDIF
+    RETURN Cau
+ENDFUNCTION
+```
+
+- `ChayNen` chạy ở luồng riêng nên trong lúc chờ vẫn gõ lệnh được. Z3 có 30 giây, Lean có 300 giây. Z3 và Lean, hoặc hai bộ khác nhau, chạy cùng lúc được.
+- `KetQuaVuaChay` rỗng khi chưa chạy hoặc chạy không được. `KetQuaDaLuu` chỉ có cho ví dụ bốn điểm, và chỉ khi mã SHA-256 đã lưu còn khớp với văn bản vừa sinh. Câu này ghi ngày chạy, để không lẫn với kết quả vừa chạy.
+- `LyDoChuaKiem` ghi "chưa kiểm" kèm lý do, như máy chưa cài hoặc chạy quá giờ. Chưa ai gõ lệnh thì nó nhắc lệnh cần gõ.
+- Trong lúc chờ, cứ 0,2 giây cửa sổ xem lại câu trạng thái, có đổi thì vẽ lại trang.
 
 ## 14. Code thay IF bằng gì
 
@@ -998,4 +1185,4 @@ Nhóm tự đặt quy tắc không dùng `if`, `elif`, `else`. Quy tắc này á
 | `IF I <> C THEN` | lặp trên `[*range(c), *range(c + 1, n)]` | `giai_he.py`, `giai` |
 | `IF Tong <> 0.0 THEN BangKhong ← FALSE` | `all(x == 0 for x in …)` | `chung_chi.py`, `kiem_chung` |
 | `IF … THEN` chữ này `ELSE` chữ kia | `[chữ_khi_sai, chữ_khi_đúng][điều_kiện]` | `main.py`, `giai_va_kiem_chung` |
-| `CASE OF Lenh` | tìm trong danh sách cặp (tên lệnh, hàm) bằng `next(filter(…))` | `trang.py`, `Phien.lenh` |
+| `CASE OF Ten` | tìm trong danh sách cặp (tên lệnh, hàm) bằng `next(filter(…))` | `trang.py`, `Phien.lenh` |
