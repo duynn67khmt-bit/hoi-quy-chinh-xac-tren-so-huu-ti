@@ -88,6 +88,15 @@ def test_giai_ma_tran_suy_bien():
     assert isinstance(loi, ZeroDivisionError), "giai: ma trận suy biến phải ném ZeroDivisionError"
 
 
+# A không vuông hoặc b thiếu phần tử thì phải báo lỗi, không được âm thầm bỏ bớt số
+def test_giai_sai_kich_thuoc():
+    for A, b in (
+        ([[F(1), F(2), F(3)], [F(4), F(5), F(6)]], [F(7), F(8)]),
+        ([[F(1), F(0)], [F(0), F(1)]], [F(5)]),
+    ):
+        assert isinstance(bat_loi(giai, A, b), AssertionError), "giai: sai kích thước phải ném AssertionError"
+
+
 # ---------- hoi_quy.py ----------
 
 # 5) 4 điểm (0,1), (1,2), (2,2), (3,4)
@@ -113,6 +122,12 @@ def test_hoi_quy_du_lieu_chuoi():
         ["1", "0.3"],
         ["2", "0.5"]
     ]) == [F(1, 10), F(1, 5)], "hoi_quy: đọc chuỗi sai"
+
+
+# Không có hàng nào thì báo rõ là dữ liệu rỗng
+def test_hoi_quy_du_lieu_rong():
+    loi = bat_loi(hoi_quy, [])
+    assert isinstance(loi, AssertionError) and "rỗng" in str(loi), "hoi_quy: dữ liệu rỗng phải báo rõ"
 
 
 # ---------- chung_chi.py ----------
