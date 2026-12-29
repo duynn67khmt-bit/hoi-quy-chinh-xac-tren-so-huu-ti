@@ -40,19 +40,19 @@ Ví dụ xuyên suốt là bốn điểm (0, 1), (1, 2), (2, 2), (3, 4). Mọi c
 DECLARE N : INTEGER                            // số điểm dữ liệu
 DECLARE P : INTEGER                            // số hệ số của mô hình, kể cả hệ số chặn
 DECLARE SoO : ARRAY[1:100] OF INTEGER          // số ô của từng hàng dữ liệu
-DECLARE DuLieu : ARRAY[1:100, 1:12] OF REAL    // mỗi hàng gồm x1, x2, … và y ở ô cuối
-DECLARE X : ARRAY[1:100, 1:12] OF REAL         // cột 1 toàn số 1, các cột sau là x1, x2, …
+DECLARE DuLieu : ARRAY[1:100, 1:13] OF REAL    // mỗi hàng gồm x1, x2, … và y ở ô cuối
+DECLARE X : ARRAY[1:100, 1:14] OF REAL         // cột 1 toàn số 1, các cột sau là x1, x2, …
 DECLARE Y : ARRAY[1:100] OF REAL
-DECLARE A : ARRAY[1:11, 1:11] OF REAL          // vế trái của hệ phương trình
-DECLARE B : ARRAY[1:11] OF REAL                // vế phải của hệ phương trình
-DECLARE M : ARRAY[1:100, 1:12] OF REAL         // ma trận đang khử
-DECLARE Nghiem : ARRAY[1:11] OF REAL           // nghiệm của hệ phương trình
-DECLARE W : ARRAY[1:11] OF REAL                // hệ số của mô hình
+DECLARE A : ARRAY[1:13, 1:13] OF REAL          // vế trái của hệ phương trình
+DECLARE B : ARRAY[1:13] OF REAL                // vế phải của hệ phương trình
+DECLARE M : ARRAY[1:100, 1:14] OF REAL         // ma trận đang khử
+DECLARE Nghiem : ARRAY[1:13] OF REAL           // nghiệm của hệ phương trình
+DECLARE W : ARRAY[1:13] OF REAL                // hệ số của mô hình
 DECLARE SoHeSo : INTEGER                       // số phần tử của W
 DECLARE PhanDu : ARRAY[1:100] OF REAL          // r = Xw - y
 ```
 
-Kích thước mảng vừa đủ cho bộ lớn nhất của nhóm (Filip, 82 điểm và 11 hệ số). Code dùng list nên không có giới hạn này.
+Kích thước mảng đủ cho bộ lớn nhất của nhóm (Filip, 82 điểm) và đa thức bậc 12 ở mục 14 (13 hệ số). Code dùng list nên không có giới hạn này.
 
 ## 1. Giải hệ phương trình
 
@@ -587,9 +587,9 @@ Trong code: `doi_chieu_float.py`, các hàm `doi_chieu_float`, `hoi_quy_float` v
 Trong thủ tục `HoiQuyFloat`, `REAL` là `float` 64 bit nên phép tính nào cũng làm tròn. `TongTich(I, J)` nhân từng cặp ô của cột I và cột J rồi cộng bằng `math.fsum`, chỉ làm tròn tổng một lần ở cuối. `HuuHan` là `FALSE` khi số đã tràn thành vô hạn hoặc không còn là số.
 
 ```
-DECLARE V : ARRAY[1:2, 1:11] OF REAL           // hai nghiệm đem so, V[1, …] là mốc
-DECLARE Hieu : ARRAY[1:11] OF REAL
-DECLARE Lech : ARRAY[1:11] OF REAL             // độ lệch của từng hệ số
+DECLARE V : ARRAY[1:2, 1:13] OF REAL           // hai nghiệm đem so, V[1, …] là mốc
+DECLARE Hieu : ARRAY[1:13] OF REAL
+DECLARE Lech : ARRAY[1:13] OF REAL             // độ lệch của từng hệ số
 DECLARE LechDuDoan : REAL                      // độ lệch dự đoán lớn nhất trên các điểm
 DECLARE LechSse : REAL
 
