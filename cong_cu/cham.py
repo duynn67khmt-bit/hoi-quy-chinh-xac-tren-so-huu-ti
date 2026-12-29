@@ -235,6 +235,16 @@ def cham_kiem_tra():
     T.assertEqual(kq.returncode, 0, "; ".join(hong) or f"Pytest thoát với mã {kq.returncode}")
 
 
+def cham_danh_gia():
+    dg = nap("danh_gia")
+    T.assertEqual((dg.mse(BON_DIEM, NGHIEM), dg.r2(BON_DIEM, NGHIEM)), (F(7, 40), F(81, 95)),
+                  "4 điểm phải có MSE = 7/40 và R² = 81/95")
+    T.assertEqual(dg.mse_kiem_cheo(BON_DIEM, 2), F(7, 8), "4 điểm chia 2 phần phải có MSE kiểm chéo = 7/8")
+    T.assertEqual(dg.chon_bac([[x, x * x + (-1) ** x] for x in range(12)], 4, 4)[0], 2,
+                  "dữ liệu gần parabol phải chọn bậc 2")
+    chay("danh_gia.py")
+
+
 def cham_trang():
     tr = nap("trang")
     phien = tr.Phien([tr.Bo("bốn điểm", BON_DIEM)])
@@ -262,6 +272,7 @@ DAC_TA = [
     ("sinh_lean.py", cham_sinh_lean),
     ("doi_chieu_float.py", lambda: chay("doi_chieu_float.py")),
     ("doi_chieu_chuan_hoa.py", lambda: chay("doi_chieu_chuan_hoa.py")),
+    ("danh_gia.py", cham_danh_gia),
     ("trang.py", cham_trang),
     ("giao_dien.py", cham_giao_dien),
     ("kiem_rang_buoc.py", cham_kiem_rang_buoc),

@@ -8,6 +8,8 @@ Test nào sai thì chỉ test đó báo đỏ, các test còn lại vẫn chạy
 """
 import csv
 import hashlib
+import math
+import random
 import re
 import subprocess
 import sys
@@ -20,6 +22,7 @@ from hoi_quy_chinh_xac import sinh_smt2 as smt
 from hoi_quy_chinh_xac import doi_nist as nist
 from hoi_quy_chinh_xac import doi_chieu_float as dc
 from hoi_quy_chinh_xac import doi_chieu_chuan_hoa as ch
+from hoi_quy_chinh_xac import danh_gia as dg
 from hoi_quy_chinh_xac.doi_chieu_float import do_lech, hoi_quy_float
 from hoi_quy_chinh_xac.doi_chieu_chuan_hoa import chuan_hoa, ve_thang_goc
 from hoi_quy_chinh_xac.giai_he import giai
@@ -969,14 +972,17 @@ def _kiem_nist(ten, so_diem, so_he_so):
     assert [int(i) for i, _ in cac_b] == list(range(so_he_so))
     # Cột sau số bậc tự do trên dòng Residual là Sums of Squares.
     sse_nist, = re.findall(r"^[ \t]*Residual[ \t]+\d+[ \t]+(\S+)", muc, re.MULTILINE)
+    r2_nist, = re.findall(r"^[ \t]*R-Squared[ \t]+(\S+)", muc, re.MULTILINE)
     w = hoi_quy(rows)
     assert len(w) == so_he_so and kiem_chung(rows, w) is True
     sse = main.tong_binh_phuong_sai_so(rows, w)
+    r2 = dg.r2(rows, w)
     with localcontext() as ctx:
         ctx.prec = 15
         for q, (_, gia_tri) in zip(w, cac_b, strict=True):
             assert Decimal(q.numerator) / Decimal(q.denominator) == Decimal(gia_tri)
         assert Decimal(sse.numerator) / Decimal(sse.denominator) == Decimal(sse_nist)
+        assert Decimal(r2.numerator) / Decimal(r2.denominator) == Decimal(r2_nist)
 
 
 def test_nist_norris():
@@ -989,6 +995,212 @@ def test_nist_longley():
 
 def test_nist_filip():
     _kiem_nist("Filip", 82, 11)
+
+
+# ---------- M12: đánh giá mô hình và chọn bậc ----------
+
+# Tám điểm nằm gần một parabol.
+TAM_DIEM = [[0, 1], [1, 2], [2, 5], [3, 9], [4, 17], [5, 27], [6, 36], [7, 50]]
+HAI_BIEN = [[1, 2, 3], [2, 1, 5], [4, 3, 4], [5, 7, 9], [6, 5, 8], [8, 6, 13]]
+
+
+def test_mse_va_r2_theo_vi_du_trong_de_cuong():
+    # Đề cương tính sẵn: a = 7/5, b = −1/2, SSE = 21/5, SST = 14, R² = 7/10.
+    rows = [[1, 1], [2, 3], [3, 2], [4, 6]]
+    w = hoi_quy(rows)
+    assert w == [F(-1, 2), F(7, 5)]
+    assert dg.mse(rows, w) == F(21, 20) and dg.r2(rows, w) == F(7, 10)
+    w = hoi_quy(BON_DIEM)
+    assert dg.mse(BON_DIEM, w) == F(7, 40) and dg.r2(BON_DIEM, w) == F(81, 95)
+
+
+def test_r2_bang_binh_phuong_he_so_tuong_quan():
+    # Có hệ số chặn thì R² bằng bình phương hệ số tương quan giữa dự đoán và y. Cách tính này không dùng SSE.
+    w = hoi_quy(HAI_BIEN)
+    doan = [w[0] + w[1] * a + w[2] * b for a, b, _ in HAI_BIEN]
+    y = [F(h[-1]) for h in HAI_BIEN]
+    tb_d, tb_y = sum(doan) / len(y), sum(y) / len(y)
+    tich = sum((d - tb_d) * (v - tb_y) for d, v in zip(doan, y, strict=True))
+    bien_doi = sum((d - tb_d) ** 2 for d in doan) * sum((v - tb_y) ** 2 for v in y)
+    assert dg.r2(HAI_BIEN, w) == tich ** 2 / bien_doi
+
+
+def test_r2_khong_xac_dinh_khi_moi_y_bang_nhau():
+    rows = [[1, 5], [2, 5], [4, 5]]
+    w = hoi_quy(rows)
+    assert dg.mse(rows, w) == 0
+    loi = bat_loi(dg.r2, rows, w)
+    assert isinstance(loi, ValueError) and "không xác định" in str(loi)
+
+
+def test_cham_nghiem_float_bang_phan_so():
+    # MSE nhỏ nhất là 7/40. Chấm bằng float thì phần dôi ra bị làm tròn mất.
+    m = dg.mse(BON_DIEM, hoi_quy_float(BON_DIEM))
+    assert isinstance(m, F) and 0 < m - F(7, 40) < F(1, 10**24)
+    assert dg.r2(BON_DIEM, hoi_quy_float(BON_DIEM)) < F(81, 95)
+
+
+def test_chia_tap_theo_so_thu_tu():
+    rows = [[i, 10 * i] for i in range(7)]
+    hoc, thu = dg.chia_tap(rows, 3, 1)
+    assert [h[0] for h in thu] == [1, 4] and [h[0] for h in hoc] == [0, 2, 3, 5, 6]
+    assert rows == [[i, 10 * i] for i in range(7)]          # không sửa dữ liệu gốc
+    cac_thu = [h[0] for phan in range(3) for h in dg.chia_tap(rows, 3, phan)[1]]
+    assert sorted(cac_thu) == list(range(7))                # mỗi điểm vào tập kiểm tra đúng một lần
+
+
+def test_chia_tap_bao_loi_khi_so_phan_vo_ly():
+    for k, phan in ((1, 0), (5, 0), (0, 0), (2, 2), (2, -1)):
+        loi = bat_loi(dg.chia_tap, BON_DIEM, k, phan)
+        assert isinstance(loi, ValueError) and "phần" in str(loi)
+
+
+def test_kiem_cheo_tinh_tay():
+    # Học (1, 2), (3, 4) được y = 1 + x: sai 0 và 1. Học (0, 1), (2, 2) được y = 1 + x/2: sai −1/2 và −3/2.
+    assert dg.mse_kiem_cheo(BON_DIEM, 2) == (F(0) + 1 + F(1, 4) + F(9, 4)) / 4 == F(7, 8)
+
+
+def test_kiem_cheo_tung_diem_khop_cong_thuc_press():
+    # Bỏ từng điểm một thì sai số bằng rᵢ / (1 − hᵢ), với h là đường chéo của X(XᵀX)⁻¹Xᵀ. Không cần giải lại.
+    for rows in (HAI_BIEN, dg.them_bac(TAM_DIEM, 3)):
+        X = [[F(1), *map(F, h[:-1])] for h in rows]
+        XTX = [[sum(h[i] * h[j] for h in X) for j in range(len(X[0]))] for i in range(len(X[0]))]
+        w = hoi_quy(rows)
+        press = F(0)
+        for x, h in zip(X, rows, strict=True):
+            don_bay = sum(a * b for a, b in zip(x, giai(XTX, x), strict=True))
+            press += ((h[-1] - sum(a * b for a, b in zip(x, w, strict=True))) / (1 - don_bay)) ** 2
+        assert dg.mse_kiem_cheo(rows, len(rows)) == press / len(rows)
+
+
+def test_them_bac():
+    assert dg.them_bac([["0.5", 7], [2, 8]], 3) == [[F(1, 2), F(1, 4), F(1, 8), 7], [2, 4, 8, 8]]
+
+
+def test_lay_x_y_chi_nhan_luy_thua_cua_mot_bien():
+    assert dg.lay_x_y(dg.them_bac(TAM_DIEM, 4)) == TAM_DIEM
+    assert dg.lay_x_y(TAM_DIEM) == TAM_DIEM
+    for rows in (HAI_BIEN, [[3], [4]]):
+        assert isinstance(bat_loi(dg.lay_x_y, rows), ValueError)
+
+
+def test_chon_bac_tam_diem():
+    # Bốn số này tính bằng một chương trình khác, không dùng code của nhóm.
+    bac, bang = dg.chon_bac(TAM_DIEM, 4, 4)
+    assert bac == 2
+    assert bang == [
+        (F(36989543, 882000), 1), (F(26944913, 32461520), 2),
+        (F(255032306021, 111414428944), 3), (F(831760146551, 70512967840), 4),
+    ]
+
+
+def test_chon_bac_hoa_thi_lay_bac_nho():
+    rows = [[x, 1 + 2 * x] for x in range(8)]
+    bac, bang = dg.chon_bac(rows, 4, 4)
+    assert [m for m, _ in bang] == [0, 0, 0, 0] and bac == 1
+
+
+def test_bac_toi_da_dem_gia_tri_x_khac_nhau():
+    # Chia 2 phần: một tập huấn luyện có x = 0, 1, 2, 5, tập kia có 3, 1, "3.0", 1, tức chỉ hai giá trị khác nhau.
+    rows = [["3", 1], ["0", 2], ["1", 3], ["1", 5], ["3.0", 4], ["2", 6], ["1", 7], ["5", 9]]
+    assert dg.bac_toi_da(rows, 2) == 1
+    assert dg.chon_bac(rows, 2, 1)[0] == 1
+    for bac_max in (0, 2):
+        loi = bat_loi(dg.chon_bac, rows, 2, bac_max)
+        assert isinstance(loi, ValueError) and "từ 1 tới 1" in str(loi)
+
+
+def test_vi_du_cong_dung_cach_tao():
+    g = random.Random(2027)
+    tao_lai = [[2000 + t, "%.2f" % (50 + 0.8 * t - 0.006 * (t - 12) ** 3 + g.uniform(-2, 2))] for t in range(26)]
+    assert dg.vi_du_cong() == tao_lai
+
+
+def test_float_chon_sai_bac():
+    # Dữ liệu sinh từ đa thức bậc 3. Cùng cách chia, chỉ khác phép giải.
+    hoc, _ = dg.chia_tap(dg.vi_du_cong(), 5, 4)
+    bac, bang = dg.chon_bac(hoc, 5, 8)
+    bac_float, bang_float = dg.chon_bac(hoc, 5, 8, dg.cham_float)
+    assert bac == 3 and bac_float != 3
+    # Bậc 1 thì float còn đúng, bậc 3 thì sai số kiểm chéo của float lớn gấp nhiều lần.
+    assert abs(bang_float[0][0] / bang[0][0] - 1) < F(1, 10**6)
+    assert bang_float[2][0] > 10 * bang[2][0]
+
+
+def test_cham_float_coi_khong_giai_duoc_la_vo_han():
+    rows = [[10**9 + x, y] for x, y in TAM_DIEM]
+    assert dg.cham_float(rows, 4) == math.inf
+    assert dg.mse_kiem_cheo(rows, 4) == dg.mse_kiem_cheo(TAM_DIEM, 4)     # dời x không đổi sai số
+
+
+def _chay_danh_gia(thu_muc, monkeypatch, capsys, *cac_tep):
+    monkeypatch.setattr(sys, "argv", ["danh_gia.py", *map(str, cac_tep)])
+    monkeypatch.setattr(dc, "THU_MUC", str(thu_muc))
+    ma = dc.chay(dg.in_danh_gia, dg.ghi_vi_du_danh_gia)
+    kq = capsys.readouterr()
+    return ma, kq.out, kq.err
+
+
+def test_danh_gia_chay_vi_du(tmp_path, monkeypatch, capsys):
+    ma, out, _ = _chay_danh_gia(tmp_path, monkeypatch, capsys)
+    bon, cong = out.split("Bộ dữ liệu: vi_du_4_diem.csv")[1].split("Bộ dữ liệu: cong_theo_nam.csv")
+    assert ma == 0
+    assert "  MSE = 7/40\n" in bon and "  R² = 81/95\n" in bon and "Không chọn bậc: cần ít nhất 10 điểm" in bon
+    # Bỏ từng điểm: phần dư 1/10, 1/5, 7/10, 2/5 chia cho 3/10, 7/10, 7/10, 3/10, bình phương rồi lấy trung bình.
+    assert "  MSE kiểm chéo 4 phần = 655/882\n" in bon
+    assert "Để dành 5 điểm làm tập kiểm tra" in cong and "21 điểm còn lại" in cong
+    assert "Fraction chọn bậc 3" in cong and "float chọn bậc 3" not in cong
+    # Cả hai nghiệm đều được chấm trên tập kiểm tra, để không chỉ khoe phần của nhóm.
+    assert re.findall(r"^  (\w+) bậc \d+: (MSE|R²) ", cong, re.MULTILINE) == [
+        ("Fraction", "MSE"), ("Fraction", "R²"), ("float", "MSE"), ("float", "R²")]
+    assert re.findall(r"^ +(\d+)(?: +[\d.]+){2}$", cong, re.MULTILINE) == [str(b) for b in range(1, 13)]
+    huan_luyen, kiem_tra = dg.chia_tap(dg.vi_du_cong(), 5, 4)
+    bac_float = int(re.findall(r"float chọn bậc (\d+)", cong)[0])
+    for ten, ham, bac in (("Fraction", hoi_quy, 3), ("float", hoi_quy_float, bac_float)):
+        diem = dg.mse(dg.them_bac(kiem_tra, bac), ham(dg.them_bac(huan_luyen, bac)))
+        assert f"  {ten} bậc {bac}: MSE {main.so_gon(diem).replace('≈', '≈ ')}\n" in cong
+    assert max(map(len, out.splitlines())) <= 80
+    assert _chay_danh_gia(tmp_path, monkeypatch, capsys) == (ma, out, "")      # chạy lại ra y hệt
+
+
+def test_danh_gia_tap_kiem_tra_khong_anh_huong_chon_bac(tmp_path, monkeypatch, capsys):
+    ket_qua = []
+    for ten, them in (("goc.csv", 0), ("sua.csv", 100)):
+        rows = [[x, F(y) + them * (i % 5 == 4)] for i, (x, y) in enumerate(dg.vi_du_cong())]
+        (tmp_path / ten).write_text("x,y\n" + "".join(f"{x},{y}\n" for x, y in rows), encoding="utf-8")
+        _, out, _ = _chay_danh_gia(tmp_path, monkeypatch, capsys, tmp_path / ten)
+        ket_qua.append(out[out.index("Để dành"):].split("chấm trên tập kiểm tra:"))
+    (truoc, diem), (truoc_sua, diem_sua) = ket_qua
+    assert truoc == truoc_sua and diem != diem_sua
+
+
+def test_danh_gia_can_du_muoi_diem(tmp_path, monkeypatch, capsys):
+    for n, du in ((9, False), (10, True)):
+        tep = tmp_path / f"{n}.csv"
+        tep.write_text("x,y\n" + "".join(f"{x},{x * x % 7}\n" for x in range(n)), encoding="utf-8")
+        _, out, _ = _chay_danh_gia(tmp_path, monkeypatch, capsys, tep)
+        assert ("Fraction chọn bậc" in out) is du and ("cần ít nhất 10 điểm" in out) is not du
+
+
+def test_danh_gia_nhieu_bien_va_bo_hong(tmp_path, monkeypatch, capsys):
+    (tmp_path / "hai_bien.csv").write_text(
+        "a,b,y\n" + "".join(f"{a},{b},{y}\n" for a, b, y in HAI_BIEN), encoding="utf-8")
+    (tmp_path / "hong.csv").write_text("x,y\n1,chữ\n", encoding="utf-8")
+    (tmp_path / "y_bang_nhau.csv").write_text("x,y\n1,5\n2,5\n4,5\n", encoding="utf-8")
+    ma, out, err = _chay_danh_gia(
+        tmp_path, monkeypatch, capsys, *(tmp_path / t for t in ("hong.csv", "hai_bien.csv", "y_bang_nhau.csv")))
+    assert ma == 1 and "hong.csv" in err
+    hai, bang_nhau = out.split("Bộ dữ liệu: hai_bien.csv")[1].split("Bộ dữ liệu: y_bang_nhau.csv")
+    assert "MSE kiểm chéo 5 phần" in hai and "Không chọn bậc: các biến không phải luỹ thừa của cùng một x" in hai
+    assert "R²: không xác định" in bang_nhau and "MSE = 0" in bang_nhau
+
+
+def test_danh_gia_khi_float_khong_giai_duoc_bac_nao(tmp_path, monkeypatch, capsys):
+    (tmp_path / "x_lon.csv").write_text(
+        "x,y\n" + "".join(f"{10**9 + x},{3 * x + x % 2}\n" for x in range(12)), encoding="utf-8")
+    ma, out, _ = _chay_danh_gia(tmp_path, monkeypatch, capsys, tmp_path / "x_lon.csv")
+    assert ma == 0 and "float không giải được bậc nào" in out and "không giải được\n" in out
+    assert "Fraction bậc" in out and "float bậc" not in out
 
 
 # Gõ `python3 kiem_tra.py` vẫn được: dòng này gọi Pytest chạy chính file này.
