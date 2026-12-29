@@ -608,7 +608,8 @@ class Phien:
 
     def _chon_bo(self, vi_tri):
         self.thong_bao, self.vi_tri = [], vi_tri
-        # Số hệ số có thể khác, nên nghiệm v đang thử không còn dùng được.
+        # Số hệ số có thể khác, nên nghiệm v đang thử không còn dùng được, kể cả khi trang các lệnh đang che trang thử.
+        self.trang_cu = [self.trang_cu, 3][self.trang_cu == 4]
         self._den([self.trang, 3][self.trang == 4])
 
     def _them(self, tep):

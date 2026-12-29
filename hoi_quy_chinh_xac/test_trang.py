@@ -436,6 +436,12 @@ def test_doi_bo_khi_dang_thu_thi_ve_trang_chung_minh():
     assert p.trang == 3 and tr.chu(p.ve(100))
 
 
+def test_doi_bo_o_trang_lenh_thi_khong_quay_ve_nghiem_thu_cua_bo_cu():
+    p = tr.Phien(tr.vi_du_co_san())
+    [p.lenh(dong) for dong in ("thu 1 1", "giup", "bo 2", "")]   # bộ 2 có 4 hệ số, v đang thử chỉ có 2 số
+    assert p.trang == 3 and p.bo.ten == "Bậc 3 theo năm" and p.ve(80)
+
+
 def test_mo_csv(tmp_path):
     p = tr.Phien([bon_diem()])
     tep = tmp_path / "của tôi.csv"
