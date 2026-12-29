@@ -1,0 +1,11 @@
+name: Chạy test trên một máy
+description: Cài Python, Z3 và gói của nhóm, rồi chấm từng file và chạy mọi test. Dùng chung cho Windows, macOS và Linux.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.14"
+
+    - uses: ./.github/actions/tai_nist

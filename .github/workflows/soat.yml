@@ -1,0 +1,33 @@
+name: Chạy chọn bậc trên số liệu NIST để lấy kết quả cho báo cáo (tạm)
+on:
+  push:
+    branches: [claude/m7-soat-cua-so]
+permissions:
+  contents: read
+concurrency:
+  group: tam-tai-cho
+  cancel-in-progress: true
+jobs:
+  nist:
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [ubuntu-26.04, windows-2025]
+    name: ${{ matrix.may }}
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 40
+    defaults: {run: {shell: bash}}
+    env: {PYTHONPATH: ".", PYTHONUTF8: "1", OPENBLAS_NUM_THREADS: "1"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/cai_nhe
+      - name: Công cụ
+        run: |
+          python -m pip install -q numpy==2.6.0 scikit-learn==1.10.0 pytest==9.1.1
+          python -m hoi_quy_chinh_xac.doi_nist
+      - name: Test đối chiếu NIST
+        run: python -m pytest -v -k "test_nist_ or danh_gia or r2 or kiem_cheo or bac" hoi_quy_chinh_xac/kiem_tra.py | tail -45
+      - name: Lệnh danh_gia
+        run: python -m hoi_quy_chinh_xac.danh_gia
+      - name: Các cách giải khác và 1000 bộ ngẫu nhiên
+        run: python .github/soat/chon_bac.py 1000
