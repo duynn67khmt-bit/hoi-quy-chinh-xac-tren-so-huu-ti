@@ -162,12 +162,12 @@ def _chay_mot_tep(tep, doi_chieu):
         return False
 
 
-def chay(doi_chieu):
-    """Chạy các file chỉ định. Mặc định chạy ba ví dụ trước các CSV trong du_lieu/."""
+def chay(doi_chieu, tao_vi_du=_ghi_vi_du):
+    """Chạy các file chỉ định. Mặc định chạy các ví dụ có sẵn trước các CSV trong du_lieu/."""
     for luong in (sys.stdout, sys.stderr):
         hasattr(luong, "reconfigure") and luong.reconfigure(encoding="utf-8")
     with tempfile.TemporaryDirectory() as tm:
-        tep_csv = sys.argv[1:] or _ghi_vi_du(tm) + cac_tep_csv(THU_MUC)
+        tep_csv = sys.argv[1:] or tao_vi_du(tm) + cac_tep_csv(THU_MUC)
         ket_qua = [_chay_mot_tep(tep, doi_chieu) for tep in tep_csv]
     return int(not all(ket_qua))
 

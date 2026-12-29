@@ -219,7 +219,7 @@ python3 -m hoi_quy_chinh_xac.doi_chieu_float
 
 `doi_nist` kiểm tra SHA-256 trên từng file gốc rồi đọc phạm vi dòng trong mục Data. Chương trình chuyển y xuống cuối, giữ nguyên cách viết các số đầu vào và dùng `Fraction` để tính thêm x² đến x¹⁰ cho Filip. Nếu một bộ lỗi, chương trình vẫn xử lý hai bộ còn lại rồi trả mã 1.
 
-**Kết quả chạy trên ba bộ StRD.** Với mỗi bộ, `kiem_chung` trả về `True` cho nghiệm `Fraction`. Ba test đọc trực tiếp các hệ số và tổng bình phương sai số (SSE) từ mục Certified Values trong file gốc. Cả 20 hệ số, tính cả hệ số chặn, và cả 3 SSE đều khớp khi làm tròn đến 15 chữ số có nghĩa.
+**Kết quả chạy trên ba bộ StRD.** Với mỗi bộ, `kiem_chung` trả về `True` cho nghiệm `Fraction`. Ba test đọc trực tiếp các hệ số, tổng bình phương sai số (SSE) và R² từ mục Certified Values trong file gốc. Cả 20 hệ số, tính cả hệ số chặn, 3 SSE và 3 R² đều khớp khi làm tròn đến 15 chữ số có nghĩa.
 
 | Bộ | Số điểm | Hệ số khớp NIST | SSE của Fraction, khớp NIST | Độ lệch hệ số lớn nhất của float thô | Chênh lệch SSE |
 |---|---:|---:|---:|---:|---:|
@@ -232,6 +232,31 @@ Hai cột cuối đo độ lệch tuyệt đối của nghiệm `float` thô so 
 Khi thiếu CSV, Pytest bỏ qua test của riêng bộ đó. Để kiểm đủ M10, tìm ba dòng `test_nist_norris`, `test_nist_longley` và `test_nist_filip` có trạng thái `PASSED` trong kết quả `pytest -v`.
 
 File gốc và CSV chỉ dùng tại máy chạy. [Bản quyền NIST](https://www.nist.gov/srd/public-law) thuộc U.S. Secretary of Commerce. Giấy phép MIT của repo không áp dụng cho các số liệu này. Git bỏ qua cả thư mục `goc/` và ba CSV. Chỉ đóng gói để phát hành từ bản sao sạch, vì cấu hình đóng gói có thể thu cả CSV cục bộ.
+
+### M12 – Đánh giá mô hình và chọn bậc
+
+```bash
+python3 -m hoi_quy_chinh_xac.danh_gia               # bốn điểm, bộ 26 năm, rồi các CSV trong du_lieu/
+python3 -m hoi_quy_chinh_xac.danh_gia a.csv b.csv   # chỉ chạy các file của mình
+```
+
+Với mỗi bộ, lệnh in SSE, MSE, R² và MSE kiểm chéo của mô hình đã cho. Khi các biến là x, x², x³, … của cùng một x và có từ 10 điểm trở lên, lệnh còn chọn bậc đa thức:
+
+1. Để dành 1/5 số điểm làm tập kiểm tra.
+2. Trên các điểm còn lại, kiểm chéo 5 phần cho từng bậc từ 1 tới 12. Bậc có MSE nhỏ nhất thắng, bằng nhau thì lấy bậc nhỏ hơn.
+3. Giải lại ở bậc đó trên cả tập huấn luyện, rồi chấm một lần trên tập kiểm tra.
+
+Điểm được chia theo số thứ tự (i mod 5), không bốc ngẫu nhiên, nên chạy lại luôn ra cùng kết quả. Mọi điểm số tính bằng `Fraction`, kể cả khi chấm nghiệm `float`.
+
+Bộ 26 năm sinh từ một đa thức bậc 3 cộng nhiễu, nên bậc đúng là 3. Cùng một cách chia, giải bằng `Fraction` chọn bậc 3 còn giải bằng `float` chọn bậc 6. Trên tập kiểm tra, MSE của hai mô hình là 1,20 và 1,09. Ở bộ này, làm tròn khiến `float` chọn sai dạng mô hình chứ không làm dự đoán kém đi.
+
+| Bộ NIST | R² của Fraction, khớp NIST | Bậc Fraction chọn | Bậc float chọn |
+|---|---:|---:|---:|
+| Norris | `0.999993745883712` | 1 | 1 |
+| Longley | `0.995479004577296` | không chọn, vì có sáu biến khác nhau | |
+| Filip | `0.99672741618562` | 9 | 11 |
+
+NIST dùng bậc 10 cho Filip. Kiểm chéo có thể chọn khác, vì nó chỉ học từ một phần số điểm.
 
 ## Cấu trúc dự án
 
@@ -258,6 +283,7 @@ hoi_quy_chinh_xac/
 ├─ doi_nist.py         kiểm SHA-256 và đổi file StRD sang CSV
 ├─ doi_chieu_float.py   chính xác vs float
 ├─ doi_chieu_chuan_hoa.py  thô vs chuẩn hóa
+├─ danh_gia.py          MSE, R², kiểm chéo, chọn bậc đa thức
 ├─ kiem_rang_buoc.py    không if, chỉ stdlib
 ├─ kiem_tra.py          test riêng của nhóm (Pytest)
 ├─ test_trang.py, test_giao_dien.py   test của giao diện
@@ -290,10 +316,11 @@ hoi_quy_chinh_xac/
 | `sinh_smt2.py` | ✅ hoàn thành (2026-12-29 00:13) |
 | `sinh_lean.py`, `test_lean.py` | ✅ hoàn thành (2026-12-29 00:13) |
 | `doi_nist.py` | ✅ hoàn thành (2026-12-28 19:04) |
-| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-28 19:04) |
+| `doi_chieu_float.py` | ✅ hoàn thành (2026-12-29 22:42) |
 | `doi_chieu_chuan_hoa.py` | ✅ hoàn thành (2026-12-28 16:07) |
+| `danh_gia.py` | ✅ hoàn thành (2026-12-29 22:42) |
 | `kiem_rang_buoc.py` | ✅ hoàn thành (2026-12-28 12:04) | 
-| `kiem_tra.py` | ✅ hoàn thành (2026-12-29 00:13) |
+| `kiem_tra.py` | ✅ hoàn thành (2026-12-29 22:42) |
 | `du_lieu/NGUON.md` | ✅ hoàn thành (2026-12-28 19:04) |
 | `z3/toi_uu.smt2` | ✅ hoàn thành (2026-12-28 21:09) |
 | `z3/ket_qua.txt` | ✅ hoàn thành (2026-12-28 21:09) |
@@ -363,6 +390,7 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | `sinh_lean.py` | `sinh_lean(rows, w)` sinh văn bản chứng minh tính tối ưu duy nhất. `chay_lean(noi_dung, giay=300)` trả kết luận, phiên bản và đầu ra của Lean. |
 | `doi_nist.py` | Kiểm SHA-256 và chuyển đổi từng bộ độc lập. Pytest kiểm tra bằng dữ liệu tự tạo và đối chiếu với NIST khi có CSV. |
 | `doi_chieu_float.py`, `doi_chieu_chuan_hoa.py` | Chạy ba ví dụ trước các CSV trong `du_lieu/` khi không có tham số. |
+| `danh_gia.py` | `mse(rows, w)` và `r2(rows, w)` chấm điểm một nghiệm. `chia_tap(rows, k, phan)` chia theo số thứ tự, `mse_kiem_cheo(rows, k)` kiểm chéo, `chon_bac(rows, k, bac_max)` trả bậc tốt nhất và bảng điểm. Mọi kết quả là `Fraction`. |
 | `kiem_tra.py` | các hàm `test_…` dùng `assert`; Pytest phải tìm thấy ít nhất một hàm và mọi test đều đạt |
 | `kiem_rang_buoc.py` | `kiem_tra_tep(duong_dan)`: trả danh sách vi phạm, rỗng nếu file sạch |
 | `z3/toi_uu.smt2` | bài toán Z3 cho ví dụ 4 điểm |

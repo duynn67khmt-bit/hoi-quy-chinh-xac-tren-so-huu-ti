@@ -17,7 +17,8 @@ Viết theo mã giả của Cambridge IGCSE Computer Science 0478, [bản 2026�
 | [11](#11-đổi-số-liệu-nist-sang-csv) | Kiểm mã SHA-256 rồi đổi số liệu | `doi_nist.py` |
 | [12](#12-chạy-cả-quy-trình) | Ghép mọi bước lại | `main.py` |
 | [13](#13-giao-diện) | Cửa sổ nhận lệnh | `giao_dien.py`, `trang.py` |
-| [14](#14-code-thay-if-bằng-gì) | Cách code tránh `if` | mọi file |
+| [14](#14-đánh-giá-và-chọn-bậc) | MSE, R², kiểm chéo và chọn bậc đa thức | `danh_gia.py` |
+| [15](#15-code-thay-if-bằng-gì) | Cách code tránh `if` | mọi file |
 
 ## Cách đọc
 
@@ -29,7 +30,7 @@ Viết theo mã giả của Cambridge IGCSE Computer Science 0478, [bản 2026�
 - Vài phép tính được gộp cho gọn, ví dụ mục 4 dùng lại phần dư để tính SSE. Kết quả vẫn giống code.
 - `CALL BaoLoi("…")` dừng việc đang làm và báo lý do. Chuẩn không có lệnh này, trong Python đó là ném lỗi.
 - Chữ nằm giữa `<` và `>` trong lệnh `OUTPUT` mô tả phần lặp lại cho từng hệ số hoặc từng điểm.
-- Mã giả có `IF`, còn code của nhóm thì không. [Mục 14](#14-code-thay-if-bằng-gì) cho biết code viết thay bằng gì.
+- Mã giả có `IF`, còn code của nhóm thì không. [Mục 15](#15-code-thay-if-bằng-gì) cho biết code viết thay bằng gì.
 
 Ví dụ xuyên suốt là bốn điểm (0, 1), (1, 2), (2, 2), (3, 4). Mọi con số trong các ví dụ lấy từ lần chạy thật.
 
@@ -39,19 +40,19 @@ Ví dụ xuyên suốt là bốn điểm (0, 1), (1, 2), (2, 2), (3, 4). Mọi c
 DECLARE N : INTEGER                            // số điểm dữ liệu
 DECLARE P : INTEGER                            // số hệ số của mô hình, kể cả hệ số chặn
 DECLARE SoO : ARRAY[1:100] OF INTEGER          // số ô của từng hàng dữ liệu
-DECLARE DuLieu : ARRAY[1:100, 1:12] OF REAL    // mỗi hàng gồm x1, x2, … và y ở ô cuối
-DECLARE X : ARRAY[1:100, 1:12] OF REAL         // cột 1 toàn số 1, các cột sau là x1, x2, …
+DECLARE DuLieu : ARRAY[1:100, 1:13] OF REAL    // mỗi hàng gồm x1, x2, … và y ở ô cuối
+DECLARE X : ARRAY[1:100, 1:14] OF REAL         // cột 1 toàn số 1, các cột sau là x1, x2, …
 DECLARE Y : ARRAY[1:100] OF REAL
-DECLARE A : ARRAY[1:11, 1:11] OF REAL          // vế trái của hệ phương trình
-DECLARE B : ARRAY[1:11] OF REAL                // vế phải của hệ phương trình
-DECLARE M : ARRAY[1:100, 1:12] OF REAL         // ma trận đang khử
-DECLARE Nghiem : ARRAY[1:11] OF REAL           // nghiệm của hệ phương trình
-DECLARE W : ARRAY[1:11] OF REAL                // hệ số của mô hình
+DECLARE A : ARRAY[1:13, 1:13] OF REAL          // vế trái của hệ phương trình
+DECLARE B : ARRAY[1:13] OF REAL                // vế phải của hệ phương trình
+DECLARE M : ARRAY[1:100, 1:14] OF REAL         // ma trận đang khử
+DECLARE Nghiem : ARRAY[1:13] OF REAL           // nghiệm của hệ phương trình
+DECLARE W : ARRAY[1:13] OF REAL                // hệ số của mô hình
 DECLARE SoHeSo : INTEGER                       // số phần tử của W
 DECLARE PhanDu : ARRAY[1:100] OF REAL          // r = Xw - y
 ```
 
-Kích thước mảng vừa đủ cho bộ lớn nhất của nhóm (Filip, 82 điểm và 11 hệ số). Code dùng list nên không có giới hạn này.
+Kích thước mảng đủ cho bộ lớn nhất của nhóm (Filip, 82 điểm) và đa thức bậc 12 ở mục 14 (13 hệ số). Code dùng list nên không có giới hạn này.
 
 ## 1. Giải hệ phương trình
 
@@ -586,9 +587,9 @@ Trong code: `doi_chieu_float.py`, các hàm `doi_chieu_float`, `hoi_quy_float` v
 Trong thủ tục `HoiQuyFloat`, `REAL` là `float` 64 bit nên phép tính nào cũng làm tròn. `TongTich(I, J)` nhân từng cặp ô của cột I và cột J rồi cộng bằng `math.fsum`, chỉ làm tròn tổng một lần ở cuối. `HuuHan` là `FALSE` khi số đã tràn thành vô hạn hoặc không còn là số.
 
 ```
-DECLARE V : ARRAY[1:2, 1:11] OF REAL           // hai nghiệm đem so, V[1, …] là mốc
-DECLARE Hieu : ARRAY[1:11] OF REAL
-DECLARE Lech : ARRAY[1:11] OF REAL             // độ lệch của từng hệ số
+DECLARE V : ARRAY[1:2, 1:13] OF REAL           // hai nghiệm đem so, V[1, …] là mốc
+DECLARE Hieu : ARRAY[1:13] OF REAL
+DECLARE Lech : ARRAY[1:13] OF REAL             // độ lệch của từng hệ số
 DECLARE LechDuDoan : REAL                      // độ lệch dự đoán lớn nhất trên các điểm
 DECLARE LechSse : REAL
 
@@ -1173,7 +1174,217 @@ ENDFUNCTION
 - `LyDoChuaKiem` ghi "chưa kiểm" kèm lý do, như máy chưa cài hoặc chạy quá giờ. Chưa ai gõ lệnh thì nó nhắc lệnh cần gõ.
 - Trong lúc chờ, cứ 0,2 giây cửa sổ xem lại câu trạng thái, có đổi thì vẽ lại trang.
 
-## 14. Code thay IF bằng gì
+## 14. Đánh giá và chọn bậc
+
+Trong code: `danh_gia.py`, các hàm `mse`, `r2`, `chia_tap`, `mse_kiem_cheo`, `them_bac`, `bac_toi_da`, `chon_bac` và `in_chon_bac`.
+
+- **Vào:** `Goc` gồm `SoDiem` điểm, mỗi điểm một x và một y.
+- **Ra:** bậc đa thức có sai số kiểm chéo nhỏ nhất, cùng MSE và R² trên tập kiểm tra để dành từ đầu.
+
+Chấm điểm nghiệm `W` trên các hàng của `DuLieu`:
+
+```
+// MSE = SSE / số điểm
+FUNCTION Mse RETURNS REAL
+    CALL DungXY
+    CALL TinhPhanDu
+    RETURN TinhSse() / N
+ENDFUNCTION
+
+// R², bằng 1 khi mô hình đi qua mọi điểm
+FUNCTION R2 RETURNS REAL
+    DECLARE TrungBinh : REAL
+    DECLARE Sst : REAL                         // tổng bình phương độ lệch của y so với trung bình
+    DECLARE I : INTEGER
+    CALL DungXY
+    TrungBinh ← 0.0
+    FOR I ← 1 TO N
+        TrungBinh ← TrungBinh + Y[I] / N
+    NEXT I
+    Sst ← 0.0
+    FOR I ← 1 TO N
+        Sst ← Sst + (Y[I] - TrungBinh) ^ 2
+    NEXT I
+    IF Sst = 0.0
+      THEN
+        CALL BaoLoi("không xác định vì mọi y bằng nhau")
+    ENDIF
+    RETURN 1.0 - N * Mse() / Sst
+ENDFUNCTION
+```
+
+Kiểm chéo và chọn bậc:
+
+```
+DECLARE Goc : ARRAY[1:100, 1:2] OF REAL        // x và y của từng điểm
+DECLARE SoDiem : INTEGER                       // số điểm của Goc
+DECLARE SoPhan : INTEGER                       // chia dữ liệu làm mấy phần
+DECLARE PhanCua : ARRAY[1:100] OF INTEGER      // điểm thuộc phần nào, -1 là để dành
+DECLARE BangMse : ARRAY[1:12] OF REAL          // MSE kiểm chéo của từng bậc
+
+PROCEDURE ChonBacRoiCham
+    DECLARE BacMax : INTEGER
+    DECLARE Bac : INTEGER
+    SoPhan ← 5
+    CALL ChiaPhan(TRUE)
+    BacMax ← 12
+    IF BacToiDa() < BacMax
+      THEN
+        BacMax ← BacToiDa()
+    ENDIF
+    Bac ← ChonBac(BacMax)
+    CALL LayTapHuanLuyen(-1, Bac)              // mọi điểm trừ các điểm để dành
+    CALL HoiQuy
+    CALL LayTapKiemTra(-1, Bac)                // chỉ các điểm để dành
+    OUTPUT "Bậc ", Bac, ": MSE ", Mse(), ", R² ", R2()
+ENDPROCEDURE
+
+FUNCTION ChonBac(BacMax : INTEGER) RETURNS INTEGER
+    DECLARE Bac : INTEGER
+    DECLARE TotNhat : INTEGER
+    IF (BacMax < 1) OR (BacMax > BacToiDa())
+      THEN
+        CALL BaoLoi("bậc tối đa không hợp lệ")
+    ENDIF
+    TotNhat ← 1
+    FOR Bac ← 1 TO BacMax
+        BangMse[Bac] ← MseKiemCheo(Bac)
+        IF BangMse[Bac] < BangMse[TotNhat]     // bằng nhau thì giữ bậc nhỏ hơn
+          THEN
+            TotNhat ← Bac
+        ENDIF
+    NEXT Bac
+    RETURN TotNhat
+ENDFUNCTION
+
+// Mỗi điểm được đoán đúng một lần, bởi nghiệm không học từ điểm đó
+FUNCTION MseKiemCheo(Bac : INTEGER) RETURNS REAL
+    DECLARE Tong : REAL
+    DECLARE SoDaDoan : INTEGER
+    DECLARE Phan : INTEGER
+    Tong ← 0.0
+    SoDaDoan ← 0
+    FOR Phan ← 0 TO SoPhan - 1
+        CALL LayTapHuanLuyen(Phan, Bac)
+        CALL HoiQuy
+        CALL LayTapKiemTra(Phan, Bac)
+        Tong ← Tong + N * Mse()
+        SoDaDoan ← SoDaDoan + N
+    NEXT Phan
+    RETURN Tong / SoDaDoan
+ENDFUNCTION
+```
+
+Chia dữ liệu theo số thứ tự của điểm, không bốc ngẫu nhiên:
+
+```
+// Để dành thì cứ SoPhan điểm bỏ ra điểm cuối, các điểm còn lại lần lượt vào phần 0, 1, 2, …
+PROCEDURE ChiaPhan(CoDeDanh : BOOLEAN)
+    DECLARE I : INTEGER
+    DECLARE Dem : INTEGER
+    Dem ← 0
+    FOR I ← 1 TO SoDiem
+        IF CoDeDanh AND (MOD(I, SoPhan) = 0)
+          THEN
+            PhanCua[I] ← -1
+          ELSE
+            PhanCua[I] ← MOD(Dem, SoPhan)
+            Dem ← Dem + 1
+        ENDIF
+    NEXT I
+    IF (SoPhan < 2) OR (SoPhan > Dem)
+      THEN
+        CALL BaoLoi("số phần phải từ 2 tới số điểm")
+    ENDIF
+ENDPROCEDURE
+
+PROCEDURE LayTapHuanLuyen(Phan : INTEGER, Bac : INTEGER)
+    DECLARE I : INTEGER
+    N ← 0
+    FOR I ← 1 TO SoDiem
+        IF (PhanCua[I] <> Phan) AND (PhanCua[I] <> -1)
+          THEN
+            CALL ThemHang(I, Bac)
+        ENDIF
+    NEXT I
+ENDPROCEDURE
+
+PROCEDURE LayTapKiemTra(Phan : INTEGER, Bac : INTEGER)
+    DECLARE I : INTEGER
+    N ← 0
+    FOR I ← 1 TO SoDiem
+        IF PhanCua[I] = Phan
+          THEN
+            CALL ThemHang(I, Bac)
+        ENDIF
+    NEXT I
+ENDPROCEDURE
+
+// Thêm hàng x, x², …, y của điểm thứ I vào cuối DuLieu
+PROCEDURE ThemHang(I : INTEGER, Bac : INTEGER)
+    DECLARE J : INTEGER
+    N ← N + 1
+    FOR J ← 1 TO Bac
+        DuLieu[N, J] ← Goc[I, 1] ^ J
+    NEXT J
+    DuLieu[N, Bac + 1] ← Goc[I, 2]
+    SoO[N] ← Bac + 1
+ENDPROCEDURE
+
+// Bậc d cần ít nhất d + 1 giá trị x khác nhau trong mỗi tập huấn luyện
+FUNCTION BacToiDa RETURNS INTEGER
+    DECLARE Phan : INTEGER
+    DECLARE ItNhat : INTEGER
+    ItNhat ← SoDiem
+    FOR Phan ← 0 TO SoPhan - 1
+        CALL LayTapHuanLuyen(Phan, 1)
+        IF SoXKhacNhau() < ItNhat
+          THEN
+            ItNhat ← SoXKhacNhau()
+        ENDIF
+    NEXT Phan
+    RETURN ItNhat - 1
+ENDFUNCTION
+
+FUNCTION SoXKhacNhau RETURNS INTEGER
+    DECLARE Dem : INTEGER
+    DECLARE I : INTEGER
+    Dem ← 0
+    FOR I ← 1 TO N
+        IF ChuaGap(I)
+          THEN
+            Dem ← Dem + 1
+        ENDIF
+    NEXT I
+    RETURN Dem
+ENDFUNCTION
+
+// TRUE khi các hàng phía trên hàng I không có x này
+FUNCTION ChuaGap(I : INTEGER) RETURNS BOOLEAN
+    DECLARE J : INTEGER
+    DECLARE KetQua : BOOLEAN
+    KetQua ← TRUE
+    FOR J ← 1 TO I - 1
+        IF DuLieu[J, 1] = DuLieu[I, 1]
+          THEN
+            KetQua ← FALSE
+        ENDIF
+    NEXT J
+    RETURN KetQua
+ENDFUNCTION
+```
+
+- Code đếm số x khác nhau bằng cách sắp xếp rồi gom nhóm (`groupby`), kết quả như nhau.
+- Lệnh `python3 -m hoi_quy_chinh_xac.danh_gia` chỉ chọn bậc khi có từ 10 điểm trở lên và các biến là x, x², x³, … của cùng một x.
+- Lệnh đó còn chọn bậc thêm một lượt với `HoiQuyFloat` của mục 7 thay cho `HoiQuy`. Điểm số vẫn tính bằng phân số. Bậc nào `float` không giải được thì coi MSE là vô hạn.
+
+**Ví dụ bốn điểm.** SSE = 7/10 nên MSE = 7/40. Trung bình của y là 9/4, Sst = 19/4, nên R² = 1 − (7/10) / (19/4) = 81/95. Chia 2 phần thì học từ (1, 2), (3, 4) được y = 1 + x, đoán hai điểm kia sai 0 và 1. Học từ (0, 1), (2, 2) được y = 1 + x/2, đoán hai điểm kia sai −1/2 và −3/2. MSE kiểm chéo là (0 + 1 + 1/4 + 9/4) / 4 = 7/8, gấp 5 lần MSE trên dữ liệu đã học.
+
+**Vì sao phải kiểm chéo.** Đa thức bậc thấp là trường hợp riêng của đa thức bậc cao hơn, nên trên dữ liệu đã học, tăng bậc thì MSE không bao giờ tăng. Chấm như vậy luôn thiên về bậc cao nhất. Kiểm chéo chấm trên điểm chưa học, nên MSE tăng lại khi mô hình bắt đầu học cả nhiễu.
+
+**Vì sao `BacToiDa` đúng.** Một đa thức khác 0 có bậc không quá d có nhiều nhất d nghiệm. Có d + 1 giá trị x khác nhau thì không đa thức nào như vậy bằng 0 tại mọi x, tức các cột 1, x, …, xᵈ độc lập tuyến tính và nghiệm là duy nhất.
+
+## 15. Code thay IF bằng gì
 
 Nhóm tự đặt quy tắc không dùng `if`, `elif`, `else`. Quy tắc này áp dụng cho code, không áp dụng cho mã giả. Bảng dưới cho biết mỗi kiểu `IF` ở trên được viết thế nào trong code.
 
