@@ -3,6 +3,8 @@
 set -eu
 
 man_hinh_ao() {
+  # Lần trước tắt ngang thì hai file này còn lại trong container, và màn hình ảo tưởng số 1 đang có người dùng.
+  rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
   # Màn hình ảo số 1, chỉ nghe bên trong container.
   Xtigervnc :1 -geometry 1280x800 -depth 24 -localhost=1 -SecurityTypes None -AlwaysShared=1 >/tmp/man_hinh.log 2>&1 &
   export DISPLAY=:1

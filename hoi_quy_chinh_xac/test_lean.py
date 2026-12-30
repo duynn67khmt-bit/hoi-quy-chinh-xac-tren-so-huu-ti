@@ -135,7 +135,7 @@ def test_lean_chua_kiem_giu_nguyen_bao_cao(tmp_path, monkeypatch, capsys):
         raise loi
 
     monkeypatch.setattr(lean, "chay_lean", khong_chay_duoc)
-    for loi in (FileNotFoundError("lean"), subprocess.TimeoutExpired("lean", 300)):
+    for loi in (FileNotFoundError("lean"), PermissionError("lean"), subprocess.TimeoutExpired("lean", 300)):
         assert lean.main() == 1
         assert "chưa kiểm vì" in capsys.readouterr().out
         assert cu.read_bytes() == b"bao cao cu\r\n"
@@ -166,8 +166,8 @@ def test_lean_khong_dat_ghi_dung_ket_luan(tmp_path, monkeypatch, capsys):
 def _kiem_bang_lean(van_ban, mong_doi):
     try:
         ket_luan, phien_ban, dau_ra = lean.chay_lean(van_ban)
-    except FileNotFoundError:
-        raise unittest.SkipTest("Không có chương trình lean trong PATH") from None
+    except OSError as loi:   # chưa cài, hoặc máy không cho chạy
+        raise unittest.SkipTest(f"Không chạy được lean: {loi}") from None
     assert phien_ban == _phien_ban()
     assert ket_luan == mong_doi, dau_ra
     return dau_ra

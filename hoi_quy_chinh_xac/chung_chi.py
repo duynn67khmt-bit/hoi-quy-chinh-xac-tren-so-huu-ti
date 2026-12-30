@@ -1,5 +1,4 @@
-from fractions import Fraction
-from hoi_quy_chinh_xac.giai_he import chon_chot, chia_hang, tru_hang
+from hoi_quy_chinh_xac.giai_he import chon_chot, chia_hang, phan_so, tru_hang
 from hoi_quy_chinh_xac.hoi_quy import ma_tran_X, vector_y, chuyen_vi, tich_vo_huong
 
 
@@ -26,7 +25,7 @@ def _co_du_chot(X):
 def kiem_chung(rows, w):
     """True nếu Xᵀ(Xw − y) = 0 đúng tuyệt đối, ngược lại False. w sai số phần tử thì ném AssertionError."""
     # Đổi w sang Fraction: Fraction(float) là chính xác, còn Fraction * float sẽ ra float và làm tròn mất phần dư
-    w = [Fraction(x) for x in w]
+    w = [phan_so(x) for x in w]
     X = ma_tran_X(rows)
     y = vector_y(rows)
 

@@ -1,9 +1,19 @@
 from fractions import Fraction
 
 
+def phan_so(x):
+    """Đổi x thành Fraction có tử và mẫu là int của Python.
+
+    Số nguyên của numpy chỉ có 64 bit. Để nguyên thì phép nhân bị tràn mà không báo,
+    và nghiệm sai vẫn qua được kiểm chứng vì phép kiểm cũng tràn theo.
+    """
+    q = Fraction(x)
+    return Fraction(int(q.numerator), int(q.denominator))
+
+
 def ghep(A, b):
     """Ghép thành ma trận mở rộng [A | b]."""
-    return [[Fraction(x) for x in hang] + [Fraction(cot)] for hang, cot in zip(A, b)]
+    return [[phan_so(x) for x in hang] + [phan_so(cot)] for hang, cot in zip(A, b)]
 
 
 def chon_chot(M, c):

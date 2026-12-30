@@ -474,10 +474,11 @@ def main():
     """Mở thêm các file CSV ghi sau tên lệnh. Trả 0 khi chạy xong, 1 khi không mở được cửa sổ."""
     for luong in (sys.stdout, sys.stderr):
         hasattr(luong, "reconfigure") and luong.reconfigure(encoding="utf-8")
-    phien, loi_mo = Phien(), []
+    phien = Phien()
+    loi_mo = phien.thong_bao   # CSV hỏng trong du_lieu/ cũng phải được báo
     for tep in sys.argv[1:]:
         phien.mo(tep)
-        loi_mo += phien.thong_bao   # mở file sau sẽ xoá thông báo của file trước, nên gom lại
+        loi_mo = loi_mo + phien.thong_bao   # mở file sau sẽ xoá thông báo của file trước, nên gom lại
     phien.thong_bao = loi_mo
     try:
         mo_cua_so(phien)

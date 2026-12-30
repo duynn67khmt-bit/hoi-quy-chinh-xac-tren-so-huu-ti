@@ -10,7 +10,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
-from hoi_quy_chinh_xac.giai_he import chia_hang, chon_chot, tru_hang
+from hoi_quy_chinh_xac.giai_he import chia_hang, chon_chot, phan_so, tru_hang
 from hoi_quy_chinh_xac.hoi_quy import chuyen_vi, hoi_quy, ma_tran_X, tich_vo_huong
 from hoi_quy_chinh_xac.main import (
     THU_MUC, _hien_thi, cac_tep_csv, ghi_vi_du, so_gon, tong_binh_phuong_sai_so,
@@ -55,11 +55,19 @@ def _ghi_vi_du(tm):
     return tep
 
 
+def sang_float(rows):
+    """Đổi cả bảng sang float. Số quá lớn so với float, như 1e400, thì báo tràn số."""
+    try:
+        return [list(map(float, hang)) for hang in rows]
+    except OverflowError:
+        raise ValueError("Tràn số khi đổi dữ liệu sang float") from None
+
+
 def hoi_quy_float(rows):
     """Nhận các hàng số như doc() trả về. Tính hệ phương trình chuẩn và giải bằng float."""
     (not rows or not rows[0]) and bao_loi("Cần ít nhất một hàng có cột y")
     # Cột 1 là hệ số chặn. Cột cuối y tạo vế phải Xᵀy trong [XᵀX | Xᵀy].
-    cot = chuyen_vi([[1.0, *map(float, hang)] for hang in rows])
+    cot = chuyen_vi([[1.0, *hang] for hang in sang_float(rows)])
     M = [
         [math.fsum(a * b for a, b in zip(u, v, strict=True)) for v in cot]
         for u in cot[:-1]
@@ -86,7 +94,7 @@ def do_lech(rows, trai, phai):
     """Độ lệch tuyệt đối từng hệ số, dự đoán lệch nhất và độ lệch SSE trên dữ liệu gốc."""
     # Fraction(float) giữ đúng giá trị nhị phân. Ép cả hai về float trước khi
     # trừ sẽ làm mất cả sai số giữa 1/10 và 0.1.
-    a, b = list(map(Fraction, trai)), list(map(Fraction, phai))
+    a, b = list(map(phan_so, trai)), list(map(phan_so, phai))
     try:
         hieu = [x - y for x, y in zip(a, b, strict=True)]
     except ValueError:

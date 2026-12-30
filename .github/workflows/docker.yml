@@ -46,11 +46,16 @@ jobs:
           grep -q "test_z3_bon_diem_unsat PASSED" ket_qua_test.txt
           grep -q "test_cua_so_that_nhan_du_cac_phim PASSED" ket_qua_test.txt
 
-      - name: Mở giao diện, chờ trang web trả lời, rồi xem cửa sổ còn mở không
+      # Lần hai dùng lại container cũ, giống như bấm Ctrl+C rồi gõ lại docker compose up.
+      - name: Mở giao diện hai lần, lần nào cửa sổ cũng phải còn mở
         run: |
-          docker compose up --detach
-          curl -sSf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:6080/
-          sleep 5
-          docker compose logs
-          docker compose top | grep hoi_quy_chinh_xac.giao_dien
+          for lan in 1 2; do
+            echo "Lần $lan"
+            docker compose up --detach
+            curl -sSf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:6080/
+            sleep 5
+            docker compose logs --tail 20
+            docker compose top | grep hoi_quy_chinh_xac.giao_dien
+            docker compose stop
+          done
           docker compose down

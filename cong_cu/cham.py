@@ -98,7 +98,7 @@ def z3(van_ban):
         tep = ghi(tm, "kiem.smt2", van_ban)
         try:
             kq = subprocess.run(["z3", tep], capture_output=True, encoding="utf-8", errors="replace", timeout=300)
-        except FileNotFoundError as e:
+        except OSError as e:   # chưa cài, hoặc máy không cho chạy
             raise ThieuCongCu("máy này chưa cài Z3; CI có Z3 nên vẫn chấm") from e
     return kq.stdout.split()
 

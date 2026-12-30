@@ -96,6 +96,7 @@ def test_trang_dau_noi_ro_du_lieu_va_mo_hinh():
 def test_phan_tram_tu_100_tro_len_viet_so_thuong():
     assert tr.phan_tram(F(10073, 10000)) == "101 %" and tr.phan_tram(F(9309881, 10**7)) == "93.1 %"
     assert tr.phan_tram(F(63, 10**10)) == "6.3e-7 %" and tr.phan_tram(F(1234)) == "123400 %"
+    assert tr.phan_tram(F(10**30 + 1)) == "1.00e+32 %", "sai quá xa thì viết gọn, không thì tràn khỏi cột"
 
 
 def test_khong_bao_gio_in_dau_bang_lien_voi_dau_xap_xi():
@@ -108,6 +109,42 @@ def test_khong_bao_gio_in_dau_bang_lien_voi_dau_xap_xi():
 def test_chung_minh_khi_float_khong_giai_duoc():
     chu = tr.chu(tr.trang_chung_minh(tr.Bo("x lớn", [[10**9 + x, y] for x, y in BON_DIEM]), 100))
     assert "không giải được" in chu and "khác 0, dừng ở đây" not in chu
+
+
+def test_float_dung_tuyet_doi_thi_khong_bao_la_sai():
+    bo = tr.Bo("thẳng", [[F(0), F(1)], [F(1), F(2)]])
+    assert bo.truoc.w == [1.0, 1.0] and bo.truoc.du == [0, 0] and bo.truoc.dung is True
+    dau, chung_minh = tr.trang_truoc_sau(bo, 100), tr.trang_chung_minh(bo, 100)
+    assert "".join(manh(dau, "sai")) == "" and manh(chung_minh, "sai") == []
+    assert "khác 0" not in tr.chu(dau) + tr.chu(chung_minh) and "chữ số sai" not in tr.chu(dau)
+    assert tr.chu(dau).count("bằng 0 ở mọi dòng") == 2 and tr.chu(chung_minh).count("(0, 0)    bằng 0") == 2
+    # Đúng cả 17 chữ số mà vẫn chưa đúng tuyệt đối thì vẫn phải nói là khác 0.
+    gan = tr.Bo("gần", [[F(0), F(1, 10)], [F(1), F(1, 10)]])
+    assert gan.truoc.dung is False and "khác 0, dừng ở đây" in tr.chu(tr.trang_chung_minh(gan, 100))
+
+
+def test_dong_nghiem_o_buoc_cuoi_khong_cat_giua_so():
+    q = F(1, 1234567890123456789012)
+    dai = tr.Bo("dài", [[F(0), F(0), q], [F(1), F(0), 2 * q], [F(0), F(1), 2 * q]])
+    for bo in (dai, *tr.vi_du_co_san()):
+        dung = [f"w{i} {tr.bang(x)}" for i, x in enumerate(bo.sau.w)]
+        for rong in range(80, 131):
+            dong = tr.chu(tr.trang_tung_buoc(bo, len(bo.cac_buoc) - 1, rong)).splitlines()[-1]
+            muc = dong.strip().split("   ")
+            hien = list(filter(lambda chu: chu != "…", muc))
+            assert hien == dung[:len(hien)] and len(hien) > 0 and len(dong) <= rong, (bo.ten, rong, dong)
+            assert muc == hien + ["…"] * (len(hien) < len(dung)), (bo.ten, rong, dong)
+
+
+def test_ma_tran_vua_ca_khi_cua_so_hep_nhat():
+    g = random.Random(5)
+    so = lambda: F(g.randint(-10**g.randint(1, 60), 10**g.randint(1, 60)), g.randint(1, 10**g.randint(1, 60)))
+    for n in range(1, 12):
+        M = [[so() for _ in range(n + 1)] for _ in range(n)]
+        for rong in (80, 81, 82, 90, 100):
+            for chot in ((), (0, 0), (n // 2, n // 2), (n - 1, n - 1)):
+                assert max(map(len, tr.chu(tr.ve_ma_tran(M, chot, rong)).splitlines())) <= rong, (n, rong, chot)
+    assert tr.vua(F(-7, 10**6), 8) == "≈-7e-6" and tr.vua(F(2, 3) * 10**99, 8) == "≈6.7e+98"
 
 
 def test_trang_tung_buoc_danh_dau_o_chot():
@@ -153,7 +190,8 @@ def test_moi_trang_vua_cua_so_va_chi_dung_kieu_da_khai_bao():
         bo = phien.cac_bo[vi_tri]
         for rong in (80, 100, 140):
             cac_trang = [
-                tr.trang_truoc_sau(bo, rong), tr.trang_chung_minh(bo, rong), tr.trang_giup(rong), tr.trang_may_kiem(bo, 0, rong), tr.trang_may_kiem(bo, 1, rong),
+                tr.trang_truoc_sau(bo, rong), tr.trang_chung_minh(bo, rong), tr.trang_giup(rong),
+                *(tr.trang_may_kiem(bo, so, rong)[:9] for so in (0, 1)),   # nguyên văn ở dưới thì cửa sổ tự xuống dòng
                 tr.trang_thu(bo, [F(1)] * len(bo.sau.w), rong),
                 *(tr.trang_tung_buoc(bo, k, rong) for k in range(len(bo.cac_buoc))),
             ]
@@ -306,6 +344,7 @@ def test_khong_chay_duoc_thi_noi_ro_vi_sao(monkeypatch):
     p = tr.Phien(tr.vi_du_co_san()[1:2])
     for loi, cau in (
         (FileNotFoundError("z3"), "chưa kiểm, máy này chưa cài Z3"),
+        (PermissionError("z3"), "chưa kiểm, máy này không cho chạy Z3"),
         (subprocess.TimeoutExpired("z3", 30), "chưa kiểm, Z3 chạy quá 30 giây"),
         (subprocess.CalledProcessError(1, "z3"), "chưa kiểm, Z3 báo lỗi"),
         (UnicodeDecodeError("utf-8", b"x", 0, 1, "hỏng"), "chưa kiểm, Z3 báo lỗi"),
@@ -348,7 +387,7 @@ def _that(lenh, thieu):
         p.lenh(lenh)
         cho_xong(p)
         chu = tr.chu(p.ve(100))
-        thieu in chu and bo_qua(thieu)
+        re.search(thieu, chu) and bo_qua(thieu)
         assert "vừa chạy hết" in chu and tr.trang_thai(p.bo, p.trang - 6)[1] == "dung", chu[:400]
         p.doi_bo(1)
 
@@ -358,11 +397,11 @@ def bo_qua(ly_do):
 
 
 def test_lenh_z3_that():
-    _that("z3", "máy này chưa cài Z3")
+    _that("z3", "máy này (chưa cài|không cho chạy) Z3")
 
 
 def test_lenh_lean_that():
-    _that("lean", "máy này chưa cài Lean")
+    _that("lean", "máy này (chưa cài|không cho chạy) Lean")
 
 
 def test_trang_giup_ghi_dung_phim_cua_tung_may(monkeypatch):
@@ -436,6 +475,12 @@ def test_doi_bo_khi_dang_thu_thi_ve_trang_chung_minh():
     assert p.trang == 3 and tr.chu(p.ve(100))
 
 
+def test_doi_bo_o_trang_lenh_thi_khong_quay_ve_nghiem_thu_cua_bo_cu():
+    p = tr.Phien(tr.vi_du_co_san())
+    [p.lenh(dong) for dong in ("thu 1 1", "giup", "bo 2", "")]   # bộ 2 có 4 hệ số, v đang thử chỉ có 2 số
+    assert p.trang == 3 and p.bo.ten == "Bậc 3 theo năm" and p.ve(80)
+
+
 def test_mo_csv(tmp_path):
     p = tr.Phien([bon_diem()])
     tep = tmp_path / "của tôi.csv"
@@ -444,6 +489,34 @@ def test_mo_csv(tmp_path):
     assert p.bo.ten == "của tôi" and p.trang == 1 and len(p.cac_bo) == 2
     p.lenh("mo")
     assert p.can_mo_tep is True
+
+
+def test_nguyen_van_cho_may_kiem_khong_mat_chu_nao():
+    for bo in tr.vi_du_co_san():
+        for so, may in enumerate(tr.MAY_KIEM):
+            trang = tr.chu(tr.trang_may_kiem(bo, so, 80)).splitlines()
+            vach = [d.strip("─ ") == "" and "─" in d for d in trang].index(True)
+            assert trang[vach + 1:] == [(" " + d).rstrip() for d in may.viet(bo).splitlines()], (bo.ten, may.ten)
+
+
+def test_thu_so_mu_qua_lon_thi_bao_ngay():
+    p = tr.Phien([bon_diem()])
+    for so in ("1e99999", "1e-100000", "1e999999999"):
+        p.lenh(f"thu {so} 1")
+        assert p.trang == 1 and "số mũ" in tr.chu([p.thong_bao]), so
+    p.lenh("thu 1e999 1")
+    assert p.trang == 4 and p.ve(80)
+
+
+def test_mo_cua_so_bao_moi_csv_hong_trong_du_lieu(tmp_path, monkeypatch):
+    tot, hong_1, hong_2 = (tmp_path / ten for ten in ("tot.csv", "hong_1.csv", "hong_2.csv"))
+    tot.write_text("x,y\n0,1\n1,3\n", encoding="utf-8")
+    hong_1.write_text("x,y\n0,a\n", encoding="utf-8")
+    hong_2.write_text("0,1\n1,3\n", encoding="utf-8")
+    monkeypatch.setattr(tr, "cac_tep_csv", lambda _: [hong_1, hong_2, tot])
+    p = tr.Phien()
+    chu = tr.chu([p.thong_bao])
+    assert "hong_1.csv" in chu and "hong_2.csv" in chu and p.cac_bo[-1].ten == "tot" and p.vi_tri == 0
 
 
 def test_mo_csv_hong_thi_bao_loi_va_giu_bo_cu(tmp_path):

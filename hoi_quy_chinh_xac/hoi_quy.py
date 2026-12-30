@@ -1,6 +1,6 @@
 
 from fractions import Fraction
-from hoi_quy_chinh_xac.giai_he import giai
+from hoi_quy_chinh_xac.giai_he import giai, phan_so
 
 
 def _loi_du_lieu(thong_bao):
@@ -16,14 +16,14 @@ def ma_tran_X(rows):
         len(hang) != so_cot and _loi_du_lieu(f"Hàng {i} có {len(hang)} cột, cần {so_cot} cột")
 
     return [
-        [Fraction(1)] + [Fraction(x) for x in hang[:-1]]
+        [Fraction(1)] + [phan_so(x) for x in hang[:-1]]
         for hang in rows
     ]
 
 
 def vector_y(rows):
     """Lấy cột cuối của mỗi hàng."""
-    return [Fraction(hang[-1]) for hang in rows]
+    return [phan_so(hang[-1]) for hang in rows]
 
 
 def chuyen_vi(M):

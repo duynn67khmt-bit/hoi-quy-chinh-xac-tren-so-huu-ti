@@ -92,6 +92,9 @@ def main():
     except FileNotFoundError:
         print("chưa kiểm vì không tìm thấy chương trình z3 trong PATH.")
         return 1
+    except OSError as loi:
+        print(f"chưa kiểm vì máy không cho chạy z3. {loi}")
+        return 1
     except subprocess.TimeoutExpired:
         print("chưa kiểm vì Z3 quá giờ.")
         return 1
