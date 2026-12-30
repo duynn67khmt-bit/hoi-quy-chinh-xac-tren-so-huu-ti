@@ -1,14 +1,22 @@
 # Hồi quy chính xác trên số hữu tỉ
 
-**VI** | [EN](README.en.md)
+**VI** | [EN](README.en.md) · [Giấy phép MIT](LICENSE) · [Python 3.10+](pyproject.toml) · [Linux / Windows / macOS](.github/workflows/)
 
-Thư viện dùng `fractions.Fraction` để giải bài toán hồi quy tuyến tính theo phương pháp bình phương tối thiểu. Bạn có thể kiểm tra nghiệm bằng phân số trong Python hoặc kiểm chứng độc lập bằng Z3 và Lean 4.
+## Mô tả
+
+Từ file CSV hoặc danh sách các hàng trong Python, thư viện tìm mô hình hồi quy tuyến tính có tổng bình phương sai số (SSE) nhỏ nhất. Thư viện tính các hệ số bằng phân số chính xác (`fractions.Fraction`) và tạo file để Z3 hoặc Lean 4 kiểm chứng nghiệm.
 
 ## Yêu cầu
 
-Cần **Python 3.10 trở lên**. Lõi hồi quy chỉ dùng thư viện chuẩn.
+Cần **Python 3.10 trở lên**. Lõi hồi quy chỉ dùng thư viện chuẩn. Giao diện đồ họa cần Tk và màn hình.
 
-Công cụ tùy chọn gồm Pytest để chạy kiểm thử, Z3 và Lean 4 để kiểm chứng nghiệm. Các lệnh dưới đây đã chạy với Z3 4.13.3 và Lean 4.37.1 trong `PATH`.
+| Hệ điều hành trong CI | Phiên bản Python chạy kiểm thử |
+|---|---|
+| [Linux (`ubuntu-26.04`)](.github/workflows/cham.yml) | 3.10, 3.14 |
+| [Windows (`windows-2025`)](.github/workflows/windows.yml) | 3.10, 3.14 |
+| [macOS (`macos-26-intel`)](.github/workflows/macos.yml) | 3.13, 3.14 |
+
+Pytest, Z3 và Lean 4 là công cụ tùy chọn. Các lệnh bên dưới đã chạy trên Linux với Python 3.12.14, Pytest 9.1.1, Z3 4.13.3 và Lean 4.37.1.
 
 ## Cài đặt và chạy
 
@@ -68,15 +76,43 @@ z3 hoi_quy_chinh_xac/chung_minh/vi_du_4_diem.smt2
 - **Z3** tìm một bộ hệ số thực `v ≠ w` có `SSE(v) ≤ SSE(w)`. Kết quả `unsat` ở ví dụ này xác nhận không có bộ nào như vậy.
 - **Lean 4** kiểm tra hai định lý `toi_uu` và `duy_nhat` trên số hữu tỉ. Thư mục `lean/` có file `lean-toolchain` để elan chọn phiên bản.
 
-## Cấu trúc và quy tắc của nhóm
+## Cây thư mục và quy tắc của nhóm
 
-| Trong `hoi_quy_chinh_xac/` | Vai trò |
-|---|---|
-| `hoi_quy.py`, `giai_he.py`, `chung_chi.py` | Lập hệ phương trình chuẩn, khử Gauss–Jordan và kiểm chứng |
-| `nhap_du_lieu.py`, `main.py`, `giao_dien.py`, `trang.py` | Đọc CSV, chạy báo cáo và hiển thị giao diện |
-| `doi_chieu_*.py`, `danh_gia.py` | So với `float`, chuẩn hóa và kiểm định chéo |
-| `sinh_smt2.py`, `sinh_lean.py` | Sinh bài toán Z3 và chứng minh Lean |
-| `kiem_rang_buoc.py`, `kiem_tra.py`, `test_*.py` | Kiểm tra quy tắc và chạy kiểm thử |
+**Các file và thư mục chính**
+
+```text
+.
+├── hoi_quy_chinh_xac/           # Gói Python chính
+│   ├── main.py                  # Chạy ví dụ và xử lý CSV
+│   ├── nhap_du_lieu.py          # Đọc CSV thành phân số
+│   ├── hoi_quy.py               # Lập hệ phương trình chuẩn
+│   ├── giai_he.py               # Khử Gauss–Jordan
+│   ├── chung_chi.py             # Kiểm tra tính tối ưu và duy nhất
+│   ├── doi_chieu_float.py       # Đo sai lệch khi dùng float
+│   ├── doi_chieu_chuan_hoa.py   # So sánh trước và sau chuẩn hóa
+│   ├── danh_gia.py              # Đánh giá mô hình
+│   ├── giao_dien.py             # Giao diện Tk
+│   ├── trang.py                 # Nội dung và lệnh của giao diện
+│   ├── sinh_smt2.py             # Sinh bài toán cho Z3
+│   ├── sinh_lean.py             # Sinh chứng minh Lean
+│   ├── chung_minh/              # Các file do main.py sinh ra
+│   ├── lean/                    # Chứng minh mẫu và phiên bản Lean
+│   ├── z3/                      # Bài toán mẫu và kết quả Z3
+│   ├── du_lieu/                 # Hướng dẫn tải và nguồn dữ liệu
+│   ├── kiem_rang_buoc.py        # Kiểm tra quy tắc của nhóm
+│   └── kiem_tra.py              # Kiểm thử thư viện
+├── examples/sample.csv          # Ví dụ đầu vào
+├── rational_regression/         # Bản tham khảo
+├── tests/                       # Kiểm thử bản tham khảo
+├── cong_cu/                     # Chấm bài và kiểm tra mã SHA-256
+├── khoa/                        # Mã SHA-256 của các file đã khóa
+├── .github/workflows/           # Cấu hình CI
+├── Dockerfile                   # Dựng ảnh Docker
+├── compose.yaml                 # Cấu hình Docker Compose
+├── pyproject.toml               # Đóng gói và cấu hình Pytest
+├── MA_GIA.md                    # Mã giả các thuật toán
+└── LICENSE                      # Giấy phép MIT
+```
 
 Xem thêm [mã giả](MA_GIA.md), [bộ chấm](cong_cu/cham.py) và [cấu hình Docker](compose.yaml).
 
