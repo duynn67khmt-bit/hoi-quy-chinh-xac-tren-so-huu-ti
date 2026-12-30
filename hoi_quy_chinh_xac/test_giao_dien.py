@@ -650,6 +650,20 @@ def test_main_giu_loi_cua_moi_file_khong_mo_duoc(monkeypatch):
     assert "khong_co_1.csv" in bao and "khong_co_2.csv" in bao
 
 
+def test_main_giu_ca_loi_cua_csv_hong_trong_du_lieu(tmp_path, monkeypatch):
+    (tmp_path / "du_lieu").mkdir()
+    (tmp_path / "du_lieu" / "hong.csv").write_text("x,y\n0,a\n", encoding="utf-8")
+    monkeypatch.setattr("hoi_quy_chinh_xac.trang.THU_MUC", str(tmp_path))
+    dat_tkinter(monkeypatch, tkinter_gia())
+    nhan = []
+    monkeypatch.setattr(giao_dien, "mo_cua_so", nhan.append)
+    for tham_so, can in ([], ["hong.csv"]), (["khong_co.csv"], ["hong.csv", "khong_co.csv"]):
+        monkeypatch.setattr(sys, "argv", ["giao_dien", *tham_so])
+        assert giao_dien.main() == 0
+        bao = "".join(chu for chu, _ in nhan[-1].thong_bao)
+        assert all(ten in bao for ten in can), bao
+
+
 def test_main_mo_duoc_cua_so_thi_tra_0(monkeypatch):
     dat_tkinter(monkeypatch, tkinter_gia())
     assert giao_dien.main() == 0

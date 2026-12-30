@@ -6,8 +6,9 @@ import csv
 import hashlib
 import re
 import sys
-from fractions import Fraction
 from pathlib import Path
+
+from hoi_quy_chinh_xac.nhap_du_lieu import doc_so
 
 DU_LIEU = Path(__file__).resolve().parent / "du_lieu"
 
@@ -47,7 +48,7 @@ def _doi_hang(dong, so_cot, bac):
     (so_cot < 2 or len(o) != so_cot) and _bao_loi("Dòng dữ liệu thiếu hoặc thừa cột")
     y, *x = o
     bac > 1 and len(x) != 1 and _bao_loi("Đa thức bậc cao cần đúng một biến x")
-    gia_tri = Fraction(x[0])
+    _, gia_tri, *_ = [doc_so(chu) for chu in o]   # ô nào không phải số thì dừng ở đây
     luy_thua = [gia_tri ** k for k in range(2, bac + 1)]
     return x + [f"{q.numerator}/{q.denominator}" for q in luy_thua] + [y]
 

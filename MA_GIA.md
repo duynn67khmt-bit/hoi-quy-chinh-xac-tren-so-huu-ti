@@ -161,7 +161,7 @@ FUNCTION TriTuyetDoi(So : REAL) RETURNS REAL
 ENDFUNCTION
 ```
 
-Trước khi ghép, code còn kiểm `A` có vuông không và `B` có đủ phần tử không. Mảng trong mã giả có kích thước cố định nên không cần bước này.
+Trước khi ghép, code còn kiểm `A` có vuông không và `B` có đủ phần tử không. Mảng trong mã giả có kích thước cố định nên không cần bước này. Hàm `phan_so` đổi mọi số đưa vào thành phân số có tử và mẫu là số nguyên của Python. Số nguyên của numpy chỉ có 64 bit, để nguyên thì nhân lên bị tràn mà không báo.
 
 **Ví dụ bốn điểm.** Hệ cần giải có A = [[4, 6], [6, 14]] và B = [9, 18].
 
@@ -411,9 +411,9 @@ Trong code: `nhap_du_lieu.py`, hàm `doc`.
 - **Vào:** tên file CSV. Hàng không trống đầu tiên là tiêu đề, cột cuối là y.
 - **Ra:** `DuLieu`, `N` và `SoO`.
 
-Bốn việc nhỏ dùng sẵn của Python: `HetFile` cho biết đã đọc hết file chưa, `DemO` đếm số ô của một hàng, `LayO` lấy một ô và bỏ khoảng trắng hai đầu, `PhanSo` đổi chữ như `0.1`, `1/3`, `-2` thành phân số hoặc báo lỗi nếu không phải số.
+Bốn việc nhỏ dùng sẵn của Python: `HetFile` cho biết đã đọc hết file chưa, `DemO` đếm số ô của một hàng, `LayO` lấy một ô và bỏ khoảng trắng hai đầu, `PhanSo` (trong code là `doc_so`) đổi chữ như `0.1`, `1/3`, `-2` thành phân số. Chữ không phải số, mẫu bằng 0, hoặc số mũ từ 1000 trở lên thì báo lỗi: `1e999999999` có một tỉ chữ số, tính ra là treo máy. `LaSo` cho biết `PhanSo` có đổi được chữ đó không.
 
-`READFILE` ở đây đọc một hàng CSV, nên ô nằm trong ngoặc kép có thể trải qua nhiều dòng của file. Thiếu ngoặc đóng thì báo lỗi. Dấu BOM ở đầu file được bỏ qua. Khi số cột khác tiêu đề, code báo kèm tên file, số dòng, số cột đang có và số cột cần.
+`READFILE` ở đây đọc một hàng CSV, nên ô nằm trong ngoặc kép có thể trải qua nhiều dòng của file. Thiếu ngoặc đóng thì báo lỗi. Dấu BOM ở đầu file được bỏ qua. Khi số cột khác tiêu đề hoặc có ô không phải số, code báo kèm tên file và số dòng. Tiêu đề chỉ có một ô mà chứa dấu chấm phẩy, như file lưu từ Excel tiếng Việt, thì code báo phải đổi dấu ngăn cột.
 
 ```
 DECLARE SoCot : INTEGER                        // số cột theo tiêu đề, 0 là chưa gặp tiêu đề
@@ -450,13 +450,31 @@ ENDFUNCTION
 PROCEDURE NhanHang(Hang : STRING)
     IF SoCot = 0
       THEN
-        SoCot ← DemO(Hang)                     // hàng đầu tiên là tiêu đề
+        CALL KiemTieuDe(Hang)                  // hàng đầu tiên là tiêu đề
+        SoCot ← DemO(Hang)
       ELSE
         IF DemO(Hang) <> SoCot
           THEN
             CALL BaoLoi("số cột khác tiêu đề")
         ENDIF
         CALL ThemDiem(Hang)
+    ENDIF
+ENDPROCEDURE
+
+// Hàng đầu toàn số là file thiếu tiêu đề. Cứ bỏ qua thì mất một điểm mà không ai biết
+PROCEDURE KiemTieuDe(Hang : STRING)
+    DECLARE J : INTEGER
+    DECLARE ToanSo : BOOLEAN
+    ToanSo ← TRUE
+    FOR J ← 1 TO DemO(Hang)
+        IF NOT LaSo(LayO(Hang, J))
+          THEN
+            ToanSo ← FALSE
+        ENDIF
+    NEXT J
+    IF ToanSo
+      THEN
+        CALL BaoLoi("file thiếu dòng tiêu đề")
     ENDIF
 ENDPROCEDURE
 
@@ -573,7 +591,7 @@ PROCEDURE KiemImportDong(I : INTEGER)
 ENDPROCEDURE
 ```
 
-- `TenThat` thay bí danh bằng tên gốc, theo lần gán gần nhất ở phía trên. Sau dòng `D = dict` thì `D()` vẫn bị bắt là `dict()`. Tham số của hàm che tên bên ngoài, ra khỏi hàm, lớp hoặc lambda thì tên cũ có hiệu lực lại. `getattr(builtins, "set")` và `vars(builtins)["set"]` cũng được hiểu là `set`.
+- `TenThat` thay bí danh bằng tên gốc, theo lần gán gần nhất ở phía trên. Sau dòng `D = dict` hoặc `D, *con = dict, 1, 2` thì `D()` vẫn bị bắt là `dict()`. Chỉ theo được tên viết thẳng ở vế phải như vậy: `map(dict, …)`, `class D(dict)` hay tên lấy ra từ một list thì không bắt được. Tham số của hàm che tên bên ngoài, ra khỏi hàm, lớp hoặc lambda thì tên cũ có hiệu lực lại. `getattr(builtins, "set")` và `vars(builtins)["set"]` cũng được hiểu là `set`.
 - `KiemMaDong` lấy đoạn mã viết sẵn trong ngoặc của `eval` hoặc `exec` rồi kiểm lại bằng chính các bước trên, vẫn không chạy đoạn mã đó. Đoạn mã nằm trong biến, như `exec(ma)`, thì không kiểm được.
 - `TenGoi` là tên gói trong câu `import`, hoặc trong ngoặc của ba hàm import động. `LaThuVienChuan` và `LaGoiNoiBo` chỉ xét phần trước dấu chấm đầu tiên của tên đó.
 
@@ -584,10 +602,11 @@ Trong code: `doi_chieu_float.py`, các hàm `doi_chieu_float`, `hoi_quy_float` v
 - **Vào:** cùng `DuLieu` như mục 2.
 - **Ra:** nghiệm tính bằng `float`, rồi độ lệch của nó so với nghiệm chính xác.
 
-Trong thủ tục `HoiQuyFloat`, `REAL` là `float` 64 bit nên phép tính nào cũng làm tròn. `TongTich(I, J)` nhân từng cặp ô của cột I và cột J rồi cộng bằng `math.fsum`, chỉ làm tròn tổng một lần ở cuối. `HuuHan` là `FALSE` khi số đã tràn thành vô hạn hoặc không còn là số.
+Trong thủ tục `HoiQuyFloat`, `REAL` là `float` 64 bit nên phép tính nào cũng làm tròn. `TongTich(I, J)` nhân từng cặp ô của cột I và cột J rồi cộng bằng `math.fsum`, chỉ làm tròn tổng một lần ở cuối. `HuuHan` là `FALSE` khi số đã tràn thành vô hạn hoặc không còn là số. Số quá lớn so với `float`, như 1e400, thì báo tràn số ngay lúc `DungXY` đổi dữ liệu.
 
 ```
 DECLARE V : ARRAY[1:2, 1:13] OF REAL           // hai nghiệm đem so, V[1, …] là mốc
+DECLARE SoPhanTu : ARRAY[1:2] OF INTEGER       // số hệ số của từng nghiệm
 DECLARE Hieu : ARRAY[1:13] OF REAL
 DECLARE Lech : ARRAY[1:13] OF REAL             // độ lệch của từng hệ số
 DECLARE LechDuDoan : REAL                      // độ lệch dự đoán lớn nhất trên các điểm
@@ -599,7 +618,8 @@ PROCEDURE DoiChieuFloat
     FOR J ← 1 TO P
         V[1, J] ← W[J]
     NEXT J
-    CALL HoiQuyFloat                           // đặt V[2, …]
+    SoPhanTu[1] ← P
+    CALL HoiQuyFloat                           // đặt V[2, …] và SoPhanTu[2]
     CALL DoLech
 ENDPROCEDURE
 
@@ -615,6 +635,7 @@ PROCEDURE HoiQuyFloat
             CALL BaoLoi("hệ số float không hữu hạn")
         ENDIF
     NEXT J
+    SoPhanTu[2] ← P
 ENDPROCEDURE
 
 PROCEDURE LapHeFloat
@@ -638,6 +659,10 @@ ENDPROCEDURE
 PROCEDURE DoLech
     DECLARE J : INTEGER
     CALL DungXY
+    IF (SoPhanTu[1] <> SoPhanTu[2]) OR (SoPhanTu[1] <> P)
+      THEN
+        CALL BaoLoi("hai nghiệm sai số hệ số")
+    ENDIF
     FOR J ← 1 TO P
         Hieu[J] ← V[1, J] - V[2, J]
         Lech[J] ← TriTuyetDoi(Hieu[J])
@@ -732,6 +757,10 @@ ENDPROCEDURE
 
 PROCEDURE VeThangGoc
     DECLARE J : INTEGER
+    IF SoHeSo <> SoO[1]                        // một hệ số chặn và mỗi biến x một hệ số
+      THEN
+        CALL BaoLoi("nghiệm, mốc và khoảng không cùng số biến")
+    ENDIF
     FOR J ← 2 TO SoHeSo
         W[J] ← W[J] / Khoang[J - 1]
     NEXT J
@@ -762,7 +791,7 @@ Trong code: `sinh_smt2.py`, các hàm `sinh_smt2` và `chay_z3`.
 - **Vào:** `DuLieu` và nghiệm `W` cần kiểm.
 - **Ra:** một bài toán viết bằng SMT-LIB, rồi câu trả lời của Z3.
 
-Ý tưởng là hỏi ngược: có nghiệm v nào **khác** w mà SSE(v) ≤ SSE(w) không? `SoSmt2` viết phân số theo cú pháp của Z3, ví dụ 9/10 thành `(/ 9 10)` và −3 thành `(- 3)`.
+Ý tưởng là hỏi ngược: có nghiệm v nào **khác** w mà SSE(v) ≤ SSE(w) không? `SoSmt2` viết phân số theo cú pháp của Z3, ví dụ 9/10 thành `(/ 9 10)` và −3 thành `(- 3)`. Tử hoặc mẫu dài quá 4.300 chữ số thì Python không chịu viết ra, lúc đó mục này và mục 10 đều báo lỗi thay vì sinh file.
 
 ```
 PROCEDURE SinhSmt2
@@ -909,7 +938,7 @@ ENDPROCEDURE
 
 - Mã SHA-256 được kiểm trên file nguyên gốc, đúng rồi mới đọc thành chữ.
 - `TimMucData` tìm dòng dạng `Data (lines 61 to 142)` ở đầu file để đặt `DongDau` và `DongCuoi`. Không thấy dòng đó, phạm vi dòng không hợp lệ, hoặc file thiếu dòng, thì báo lỗi.
-- `DoiHangNist` chuyển y từ đầu hàng xuống cuối và giữ nguyên cách viết các số. Với đa thức bậc k, nó tính thêm x², x³, …, xᵏ bằng phân số. Mọi hàng phải có số cột bằng hàng dữ liệu đầu tiên, ít nhất hai cột, và đúng một biến x khi bậc lớn hơn 1.
+- `DoiHangNist` chuyển y từ đầu hàng xuống cuối và giữ nguyên cách viết các số. Ô nào không đọc được thành số như mục 5 thì báo lỗi. Với đa thức bậc k, nó tính thêm x², x³, …, xᵏ bằng phân số. Mọi hàng phải có số cột bằng hàng dữ liệu đầu tiên, ít nhất hai cột, và đúng một biến x khi bậc lớn hơn 1.
 - File CSV chỉ được mở để ghi khi mọi hàng đã đổi xong, nên số liệu sai không để lại file dở dang.
 
 ## 12. Chạy cả quy trình
@@ -1008,7 +1037,7 @@ FUNCTION GiaiVaKiemChung RETURNS BOOLEAN
 ENDFUNCTION
 ```
 
-- `GhiChungMinh` ghi văn bản của mục 9 và mục 10 thành `<tên>.smt2` và `<tên>.lean` trong `chung_minh/`. Bước này chưa chạy Z3 hay Lean. Không ghi được thì chỉ báo, vì nghiệm vẫn đúng.
+- `GhiChungMinh` ghi văn bản của mục 9 và mục 10 thành `<tên>.smt2` và `<tên>.lean` trong `chung_minh/`. Hai CSV trùng tên ở hai thư mục thì tên của bộ sau có thêm `_2`, để không ghi đè nhau. Bước này chưa chạy Z3 hay Lean. Không ghi được, hoặc có số quá dài, thì chỉ báo, vì nghiệm vẫn đúng.
 - Bộ thiếu hạng không phải lỗi. Chương trình chỉ báo nghiệm không duy nhất và không giải.
 - `PytestDat` coi như đạt khi máy chưa cài Pytest, hoặc khi chính Pytest đang gọi chương trình này.
 - Chương trình thoát với mã 0 khi mọi phần đều đạt, mã 1 khi có phần chưa đạt.
@@ -1023,11 +1052,11 @@ Trong code: `giao_dien.py` là cửa sổ, `trang.py` là nội dung các trang 
 | Trang | Nội dung |
 |---|---|
 | 1 | Trước và sau: mục 7 đặt cạnh mục 2, kèm kiểm chứng của mục 4 cho cả hai. `float` không giải được thì cột đó ghi "không giải được", lý do ở dưới bảng. |
-| 2 | Từng bước khử của mục 1. Bỏ qua phép đổi hàng với chính nó và phép chia cho 1. Các phép trừ hàng của cùng một cột gộp thành một bước. |
-| 3 | Chứng minh: r và Xᵀr như mục 4, rồi phần "vì sao đúng" của mục đó viết bằng số thật. |
+| 2 | Từng bước khử của mục 1. Bỏ qua phép đổi hàng với chính nó, phép chia cho 1, và phép trừ khi các hàng khác đã bằng 0 ở cột đó. Các phép trừ hàng của cùng một cột gộp thành một bước. |
+| 3 | Chứng minh: r và Xᵀr như mục 4, rồi phần "vì sao đúng" của mục đó viết bằng số thật. Câu "bằng 0" hay "khác 0" của mỗi bên theo đúng kết quả của `KiemChung`, vì với bộ dễ `float` cũng có khi ra đúng tuyệt đối. |
 | 4 | Thử nghiệm: SSE của nghiệm người xem gõ, so với SSE(w). |
 | 5 | Danh sách lệnh. |
-| 6, 7 | Z3 và Lean: câu trạng thái và nguyên văn đã đưa cho chương trình đó. |
+| 6, 7 | Z3 và Lean: câu trạng thái và nguyên văn đã đưa cho chương trình đó. Dòng dài hơn cửa sổ thì xuống dòng, không cắt chữ nào. |
 
 ```
 DECLARE BoDangXem : INTEGER                    // bộ dữ liệu đang xem
@@ -1079,15 +1108,29 @@ ENDPROCEDURE
 ```
 
 - `TenLenh` lấy chữ đầu của dòng, bỏ dấu và đổi thành chữ thường, nên `Thử` hay `THOÁT` đều được. `ThamSo` là phần còn lại, ví dụ `2` trong `bo 2`.
-- `DoiBo` nhận số thứ tự hoặc một phần tên bộ, để trống là bộ kế tiếp, không có thì báo các bộ hiện có. Đang ở trang 4 thì về trang 3, vì nghiệm thử của bộ cũ không còn dùng được. Đang ở trang 2 thì về bước 1.
-- `MoFile` đọc file như mục 5 rồi chuyển sang xem bộ đó, để trống thì hiện hộp chọn file. File hỏng hoặc thiếu hạng thì báo lý do và giữ nguyên bộ đang xem.
+- `DoiBo` nhận số thứ tự hoặc một phần tên bộ, để trống là bộ kế tiếp, không có thì báo các bộ hiện có. Tìm được bộ thì gọi `ChuyenBo`.
+- `MoFile` đọc file như mục 5 rồi gọi `ChuyenBo` và về trang 1, để trống thì hiện hộp chọn file. File hỏng hoặc thiếu hạng thì báo lý do và giữ nguyên bộ đang xem. Lúc mở chương trình, CSV hỏng trong `du_lieu/` cũng được báo như vậy.
 - `ThuNghiem` cần đúng P số. Đúng thì sang trang 4, sai thì báo và đứng yên.
-- Tab và Shift+Tab đổi bộ ngay. Khi dòng lệnh đang trống, phím 1, 2, 3 đổi trang ngay, phím mũi tên phải và trái làm như `tiep` và `lui`.
+- Tab và Shift+Tab đổi bộ ngay, cũng qua `ChuyenBo`. Khi dòng lệnh đang trống, phím 1, 2, 3 đổi trang ngay, phím mũi tên phải và trái làm như `tiep` và `lui`.
 - Máy không mở được cửa sổ thì chương trình báo lý do và thoát với mã 1.
 
 Đi tới và đi lui giữa các trang, với `SoBuoc()` là số bước khử của bộ đang xem:
 
 ```
+// Nghiệm thử ở trang 4 là của bộ cũ, nên không ở lại và cũng không quay về trang đó nữa
+PROCEDURE ChuyenBo(BoMoi : INTEGER)
+    BoDangXem ← BoMoi
+    IF TrangTruoc = 4
+      THEN
+        TrangTruoc ← 3
+    ENDIF
+    IF Trang = 4
+      THEN
+        Trang ← 3
+    ENDIF
+    Buoc ← 1                                   // kể cả khi đang mở trang các lệnh
+ENDPROCEDURE
+
 PROCEDURE Tiep
     CASE OF Trang
       1 : CALL DenTrang(2, 1)

@@ -21,6 +21,7 @@ import sys
 import tempfile
 from decimal import Decimal
 from fractions import Fraction
+from itertools import chain, count
 from pathlib import Path
 
 from hoi_quy_chinh_xac.nhap_du_lieu import doc
@@ -121,10 +122,21 @@ def _bao_tep_rong():
     raise ValueError("Cần ít nhất một hàng dữ liệu sau tiêu đề")
 
 
-def chay_mot_tep(tep, cho_ghi=None):
+def ten_khong_trung(cac_tep):
+    """Tên file chứng minh cho từng bộ. CSV trùng tên ở thư mục khác thì thêm _2, _3, … để không ghi đè nhau."""
+    ten = []
+    for goc in (Path(tep).stem for tep in cac_tep):
+        thu = chain([goc], (f"{goc}_{lan}" for lan in count(2)))
+        # So chữ thường, vì Windows và macOS coi So.lean và so.lean là một file.
+        ten.append(next(filter(lambda t: t.lower() not in [cu.lower() for cu in ten], thu)))
+    return ten
+
+
+def chay_mot_tep(tep, cho_ghi=None, ten=""):
     """Chạy các bước cho một file CSV. Trả False khi file hỏng hoặc nghiệm không qua kiểm chứng.
 
     `cho_ghi` là thư mục nhận file cho Z3 và Lean, để trống thì bỏ qua bước 5.
+    `ten` là tên hai file đó, để trống thì lấy tên file CSV.
 
     File hỏng chỉ bị báo lỗi, không làm dừng chương trình, để các file sau vẫn được giải.
     Bộ thiếu hạng không phải lỗi: chỉ báo là nghiệm không duy nhất rồi thôi, không giải.
@@ -136,7 +148,7 @@ def chay_mot_tep(tep, cho_ghi=None):
         print(f"  Số điểm    : {len(rows)}")
         print("  Hạng cột   :", ["Thiếu hạng, nghiệm tối ưu không duy nhất", "Đủ hạng, nghiệm tối ưu duy nhất"][du_hang])
         dat = not du_hang or giai_va_kiem_chung(rows)
-        dat and du_hang and cho_ghi and ghi_chung_minh(Path(tep).stem, rows, cho_ghi)
+        dat and du_hang and cho_ghi and ghi_chung_minh(ten or Path(tep).stem, rows, cho_ghi)
         return dat
     except (OSError, csv.Error, ValueError, ArithmeticError) as loi:
         print(f"  Lỗi dữ liệu: {loi}")
@@ -181,8 +193,8 @@ def chay(cac_tep=(), cho_ghi=None):
     with tempfile.TemporaryDirectory() as thu_muc_tam:
         tep_csv = list(cac_tep) or ghi_vi_du(thu_muc_tam) + cac_tep_csv(THU_MUC)
         ket_qua = []
-        for tep in tep_csv:
-            ket_qua.append((os.path.basename(tep), chay_mot_tep(tep, cho_ghi)))
+        for tep, ten in zip(tep_csv, ten_khong_trung(tep_csv), strict=True):
+            ket_qua.append((os.path.basename(tep), chay_mot_tep(tep, cho_ghi, ten)))
             print()
     ket_qua.append(("quy tắc của nhóm", kiem_quy_tac_du_an()))
     print()

@@ -20,10 +20,20 @@ from .regression import (
 )
 
 
+def _fail(message):
+    raise ValueError(message)
+
+
 def read_csv(path):
-    with open(path, newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return rows[0], rows[1:]
+    """Return (header, data rows). Blank lines are skipped, a row of the wrong width is an error."""
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        reader = csv.reader(handle)
+        rows = [(reader.line_num, row) for row in filter(any, reader)]
+    len(rows) > 1 or _fail(f"{path}: expected a header row and at least one data row")
+    _, header = rows[0]
+    for line, row in rows[1:]:
+        len(row) == len(header) or _fail(f"{path}, line {line}: expected {len(header)} columns, got {len(row)}")
+    return header, [row for _, row in rows[1:]]
 
 
 def run_linear(header, data, degree):
@@ -55,8 +65,11 @@ def main(argv=None):
     parser.add_argument("--degree", type=int, default=1, help="polynomial degree (poly mode)")
     args = parser.parse_args(argv)
 
-    header, data = read_csv(args.csv)
-    beta, names, y, y_hat = MODE_RUNS[MODE_NAMES.index(args.mode)](header, data, args.degree)
+    try:
+        header, data = read_csv(args.csv)
+        beta, names, y, y_hat = MODE_RUNS[MODE_NAMES.index(args.mode)](header, data, args.degree)
+    except (OSError, ValueError) as error:   # SingularMatrixError is a ValueError
+        raise SystemExit(f"error: {error}") from None
 
     print(format_model(beta, names))
     print("coefficients:")

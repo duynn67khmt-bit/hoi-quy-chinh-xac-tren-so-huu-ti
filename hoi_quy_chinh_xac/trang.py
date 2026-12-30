@@ -15,6 +15,7 @@ from collections import namedtuple
 from decimal import Decimal
 from fractions import Fraction
 from functools import cached_property
+from itertools import chain
 from pathlib import Path
 
 from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
@@ -24,7 +25,7 @@ from hoi_quy_chinh_xac.hoi_quy import chuyen_vi, hoi_quy, ma_tran_X, tich_vo_huo
 from hoi_quy_chinh_xac.main import (
     THU_MUC, VI_DU_4_DIEM, _hien_thi, cac_tep_csv, so_gon, tong_binh_phuong_sai_so,
 )
-from hoi_quy_chinh_xac.nhap_du_lieu import doc
+from hoi_quy_chinh_xac.nhap_du_lieu import doc, doc_so
 from hoi_quy_chinh_xac.sinh_lean import DAT, chay_lean, sinh_lean
 from hoi_quy_chinh_xac.sinh_smt2 import BON_DIEM, chay_z3, sinh_smt2
 
@@ -35,8 +36,7 @@ LOI_DU_LIEU = (OSError, csv.Error, ValueError, ArithmeticError, AssertionError)
 # Lỗi của Python viết bằng tiếng Anh, đổi sang câu người xem hiểu được. Lỗi con đứng trước lỗi cha.
 CAU_LOI = (
     (FileNotFoundError, "không tìm thấy file"), (IsADirectoryError, "đây là thư mục, không phải file"),
-    (PermissionError, "không có quyền đọc file này"), (UnicodeDecodeError, "không phải file chữ UTF-8"),
-    (ZeroDivisionError, "có phân số với mẫu bằng 0"), (csv.Error, "sai định dạng CSV"),
+    (PermissionError, "không có quyền đọc file này"), (csv.Error, "sai định dạng CSV"),
 )
 
 
@@ -46,7 +46,7 @@ def bao_loi(thong_bao):
 
 def viet_loi(loi, tep=""):
     rieng = next(filter(lambda c: isinstance(loi, c[0]), CAU_LOI), (None, str(loi)))[1]
-    return rieng.replace(f"{tep}, ", "").replace("Invalid literal for Fraction:", "không đọc được số")
+    return rieng.replace(f"{tep}, ", "")
 
 
 # ---------- Phần tính ----------
@@ -163,8 +163,11 @@ def vi_du_co_san():
 
 def vua(q, rong):
     """Viết đủ phân số khi vừa `rong` ký tự, không thì làm tròn và đánh dấu ≈."""
-    ngan = ("≈" + _hien_thi(Fraction(q), k) for k in range(15, 0, -1))
-    return next(filter(lambda chu: len(chu) <= rong, (so_gon(q), *ngan)), "≈" + _hien_thi(Fraction(q), 1))
+    q = Fraction(q)
+    ngan = ("≈" + _hien_thi(q, k) for k in range(15, 0, -1))
+    # Chật quá thì viết dạng 7e-6, vì 0.000007 còn dài hơn.
+    ngan_nhat = "≈" + format(Decimal(q.numerator) / Decimal(q.denominator), ".0e")
+    return next(filter(lambda chu: len(chu) <= rong, chain([so_gon(q)], ngan)), ngan_nhat)
 
 
 def bang(q, rong=24):
@@ -174,14 +177,14 @@ def bang(q, rong=24):
 
 
 def phan_tram(ti_le):
-    """Ba chữ số có nghĩa. Từ 100% trở lên thì viết số nguyên thay vì dạng 1.01e+2."""
+    """Ba chữ số có nghĩa. Từ 100% tới dưới một tỉ thì viết số nguyên thay vì dạng 1.01e+2."""
     q = 100 * Fraction(ti_le)
-    return [_hien_thi(q, 3), str(round(q))][q >= 100] + " %"
+    return [_hien_thi(q, 3), str(round(q))][100 <= q < 10**9] + " %"
 
 
-def vua_dong(muc, rong):
-    """Nối các mục bằng dấu phẩy, hết chỗ thì bỏ bớt phần cuối và ghi …"""
-    viet = lambda k: ", ".join(muc[:k] + ["…"] * (k < len(muc)))
+def vua_dong(muc, rong, noi=", "):
+    """Nối các mục, hết chỗ thì bỏ hẳn các mục cuối và ghi …, không cắt giữa chừng một mục nào."""
+    viet = lambda k: noi.join(muc[:k] + ["…"] * (k < len(muc)))
     return viet(max(filter(lambda k: len(viet(k)) <= rong, range(len(muc) + 1)), default=0))
 
 
@@ -225,7 +228,8 @@ MAY_KIEM = (
 )
 # Vì sao chưa kiểm được. Lỗi con đứng trước lỗi cha.
 VI_SAO = (
-    (FileNotFoundError, "máy này chưa cài {0.ten}"), (subprocess.TimeoutExpired, "{0.ten} chạy quá {0.giay} giây"),
+    (FileNotFoundError, "máy này chưa cài {0.ten}"), (OSError, "máy này không cho chạy {0.ten}"),
+    (subprocess.TimeoutExpired, "{0.ten} chạy quá {0.giay} giây"),
     (UnicodeError, "{0.ten} báo lỗi"), (ValueError, "bộ này có số quá dài nên không viết ra được"),
     (Exception, "{0.ten} báo lỗi"),
 )
@@ -331,13 +335,17 @@ def trang_truoc_sau(bo, rong):
         lech = list(map(lech_so, (*truoc.w, truoc.sse), (*sau.w, sau.sse)))
         dung = min(map(so_chu_so_dung, truoc.w, sau.w))
         cau = [f"Hệ số tệ nhất chỉ đúng {dung} chữ số.", "Có hệ số không đúng chữ số nào."][dung == 0]
-        ket = [[(" Chữ màu này", "sai"), (" là chữ số sai của float. ", "mo"), (cau, "thuong")]]
+        ket = [
+            [[(" Chữ màu này", "sai"), (" là chữ số sai của float. ", "mo"), (cau, "thuong")]],
+            [[(" Với bộ này float cũng ra đúng tuyệt đối, không lệch chút nào.", "thuong")]],
+        ][truoc.dung]
     except AttributeError:   # truoc là None: float không giải được, giữ các ô mặc định ở trên
         pass
     kiem = [("không có gì để kiểm", "mo")]
     du, ket_luan = [kiem, kiem], [[("SAI", "sai")], [("ĐÚNG", "dung")]]
     lon_nhat = lambda ng: max(map(abs, ng.du))
-    o_du = [truoc and [("khác 0, tới " + vua(lon_nhat(truoc), 10), "sai")] or du[0], [("bằng 0 ở mọi dòng", "dung")]]
+    viet_du = lambda ng: [[("khác 0, tới " + vua(lon_nhat(ng), 10), "sai")], [("bằng 0 ở mọi dòng", "dung")]][ng.dung]
+    o_du = [truoc and viet_du(truoc) or du[0], viet_du(sau)]
     o_kiem = [truoc and ket_luan[truoc.dung] or du[0], ket_luan[sau.dung]]
     bang = [
         dong_bang(nhan, (t, s, l), rong_o)
@@ -371,7 +379,7 @@ def ve_ma_tran(M, chot, rong):
     hang_chot, cot_chot = (*chot, 0, 0)[:2]
     cot = chon_vung(n + 1, cot_chot, max(6, (rong - 12) // 14))
     hang = chon_vung(n, hang_chot, 14)
-    rong_so = min(24, max(9, (rong - 12) // len(cot) - 4))
+    rong_so = min(24, max(8, (rong - 12) // len(cot) - 4))   # 8 ký tự mỗi số là 6 cột vừa cửa sổ hẹp nhất
     ten = [*(f"w{j}" for j in range(n)), "vế phải"]
     o = [[vua(M[i][j], rong_so) for j in cot] for i in hang]
     be = [max(map(len, [ten[j], *(d[k] for d in o)])) for k, j in enumerate(cot)]
@@ -394,11 +402,11 @@ def trang_tung_buoc(bo, k, rong):
     """Một bước khử Gauss-Jordan trên ma trận [XᵀX | Xᵀy]."""
     buoc = bo.cac_buoc[k]
     cuoi = k == len(bo.cac_buoc) - 1
-    nghiem = "   ".join(f"w{i} {bang(q)}" for i, q in enumerate(bo.sau.w[:3])) + "   …" * (len(bo.sau.w) > 3)
+    nghiem = vua_dong([f"w{i} {bang(q)}" for i, q in enumerate(bo.sau.w)], rong - 2, "   ")
     ket = [
         [],
         [(" Bên trái còn ma trận đơn vị, nên cột cuối là nghiệm.", "thuong")],
-        [(" " + nghiem[:rong - 2], "sau")],
+        [(" " + nghiem, "sau")],
     ]
     return [
         [(" Từng bước", "tieu_de")],
@@ -423,8 +431,7 @@ def trang_may_kiem(bo, so, rong):
     """Kết quả máy kiểm cho bộ đang xem, rồi tới nguyên văn đã đưa cho nó."""
     may, ket_qua = MAY_KIEM[so], trang_thai(bo, so)
     van_ban = _nguyen_van(may, bo)
-    dong = van_ban.splitlines()
-    cat = lambda d: [d, d[:rong - 3] + "…"][len(d) > rong - 2]
+    dong = van_ban.splitlines()   # dòng dài thì cửa sổ tự xuống dòng, cắt đi là không còn nguyên văn
     return [
         [(" " + may.tieu_de, "tieu_de")],
         [(" " + may.cau_hoi, "thuong")],
@@ -436,7 +443,7 @@ def trang_may_kiem(bo, so, rong):
         [(f" Nguyên văn đưa cho {may.ten}, {len(dong)} dòng", "mo")],
         *[[(" SHA-256 " + ma_sha256(van_ban), "mo")]] * bool(dong),
         [(" " + "─" * min(rong - 2, 76), "ke")],
-        *([(" " + cat(d), "thuong")] for d in dong),
+        *([(" " + d, "thuong")] for d in dong),
     ]
 
 
@@ -444,8 +451,10 @@ def trang_chung_minh(bo, rong):
     """Vì sao w là nghiệm tốt nhất và duy nhất, với đúng các số của bộ đang xem."""
     xt_r = lambda nghiem: "Xᵀr = " + vec(nghiem.du, rong - 44)
     cot = 18 + max(len(xt_r(nghiem)) for nghiem in filter(None, (bo.sau, bo.truoc)))   # hai kết luận thẳng cột
+    # Dữ liệu dễ thì float có khi ra đúng tuyệt đối, lúc đó không được nói là sai.
+    ket_float = lambda ng: [("sai", "khác 0, dừng ở đây"), ("dung", "bằng 0, bộ này float cũng đúng")][ng.dung]
     dong_float = bo.truoc and [
-        *dem([("    Của float ", "mo"), (xt_r(bo.truoc), "sai")], cot), ("khác 0, dừng ở đây", "sai"),
+        *dem([("    Của float ", "mo"), (xt_r(bo.truoc), ["sai", "truoc"][bo.truoc.dung])], cot), ket_float(bo.truoc)[::-1],
     ] or [("    Của float ", "mo"), ("không giải được nên không có nghiệm để kiểm", "sai")]
     return [
         [(" Chứng minh", "tieu_de")],
@@ -533,8 +542,10 @@ class Phien:
         self.vi_tri, self.trang, self.buoc, self.v, self.trang_cu = 0, 1, 0, [], 1
         self.xong = self.can_mo_tep = False
         self.cac_bo = list(cac_bo or vi_du_co_san())
-        cac_bo or [self._them(tep) for tep in cac_tep_csv(THU_MUC)]
-        self.vi_tri = 0
+        loi = []
+        for tep in not cac_bo and cac_tep_csv(THU_MUC) or []:
+            self._them(tep) or loi.extend(self.thong_bao)
+        self.thong_bao = loi
 
     @property
     def bo(self):
@@ -668,13 +679,13 @@ class Phien:
     def _lenh_thu(self, cac_so):
         can = len(self.bo.sau.w)
         try:
-            v = [Fraction(so.replace(",", ".")) for so in cac_so]
+            v = [doc_so(so.replace(",", ".")) for so in cac_so]
             len(v) == can or bao_loi(f"Cần {can} số cho w0 tới w{can - 1}. Ví dụ: thu " + " ".join(["1"] * can))
             self.v = v
             self._den(4, self.buoc)
-        except (ValueError, ZeroDivisionError) as loi:
-            cau = viet_loi(loi)
-            self._bao(cau[:1].upper() + cau[1:] + f" ({' '.join(cac_so)})" * isinstance(loi, ZeroDivisionError))
+        except ValueError as loi:
+            cau = str(loi)
+            self._bao(cau[:1].upper() + cau[1:])
 
     def _lenh_giup(self):
         self.trang_cu = [self.trang, self.trang_cu][self.trang == 5]

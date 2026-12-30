@@ -7,15 +7,16 @@ import sys
 from fractions import Fraction
 
 from hoi_quy_chinh_xac.doi_chieu_float import (
-    bao_loi, chay, hoi_quy_float, in_doi_chieu, in_moc, so_gon, thu_float,
+    bao_loi, chay, hoi_quy_float, in_doi_chieu, in_moc, sang_float, so_gon, thu_float,
 )
+from hoi_quy_chinh_xac.giai_he import phan_so
 from hoi_quy_chinh_xac.hoi_quy import chuyen_vi, hoi_quy
 
 
 def chuan_hoa(rows, kieu=Fraction):
     """Đổi zⱼ = (xⱼ − minⱼ) / (maxⱼ − minⱼ) trong kiểu số đã chọn. Giữ nguyên y."""
     (not rows or not rows[0]) and bao_loi("Cần ít nhất một hàng có cột y")
-    du_lieu = [list(map(kieu, hang)) for hang in rows]
+    du_lieu = [[kieu(phan_so(x)) for x in hang] for hang in rows]
     cac_x = chuyen_vi(du_lieu)[:-1]
     moc = [min(cot) for cot in cac_x]
     khoang = [max(cot) - a for cot, a in zip(cac_x, moc, strict=True)]
@@ -40,7 +41,7 @@ def ve_thang_goc(w, moc, khoang):
 
 def _float_chuan_hoa(rows):
     """Tính cả mốc, khoảng, nghiệm và phép quy đổi bằng float."""
-    z_f, moc_f, khoang_f = chuan_hoa(rows, float)
+    z_f, moc_f, khoang_f = chuan_hoa(sang_float(rows), float)
     w = ve_thang_goc(hoi_quy_float(z_f), moc_f, khoang_f)
     all(map(math.isfinite, w)) or bao_loi("Hệ số float không hữu hạn sau quy đổi")
     return w

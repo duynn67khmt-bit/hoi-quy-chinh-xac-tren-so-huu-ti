@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 import unittest
 from fractions import Fraction as F
 
@@ -17,6 +18,7 @@ from rational_regression import (  # noqa: E402
     sse,
     to_fraction,
 )
+from rational_regression.cli import read_csv  # noqa: E402
 
 
 class TestExactRegression(unittest.TestCase):
@@ -69,6 +71,18 @@ class TestExactRegression(unittest.TestCase):
 
     def test_format_model(self):
         self.assertEqual(format_model([F(1, 3), F(-5, 2)], ["x"]), "y = 1/3 - 5/2*x")
+
+    def test_csv_rows_are_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "data.csv")
+            for text, line in (("a,b,y\n0,0,1\n1,0,2\n0,1,3\n1,1\n", 5), ("x,y\n0,1\n\n1,2,3\n", 4)):
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                with self.assertRaisesRegex(ValueError, f"line {line}"):
+                    read_csv(path)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("x,y\n0,1\n\n1,2\n\n")
+            self.assertEqual(read_csv(path), (["x", "y"], [["0", "1"], ["1", "2"]]))
 
     def test_deterministic(self):
         xs, y = ["0.1", "0.2", "0.3", "0.7"], ["1/3", "2/7", "0.5", "1"]

@@ -48,7 +48,13 @@ w = hoi_quy(rows)                                         # [Fraction(9, 10), Fr
 kiem_chung(rows, w)                                       # True: w đúng là nghiệm tối ưu
 ```
 
-Dữ liệu nằm trong file CSV thì đọc bằng `doc("ten_file.csv")`, cũng import từ `hoi_quy_chinh_xac`.
+Dữ liệu nằm trong file CSV thì đọc bằng `doc("ten_file.csv")`, cũng import từ `hoi_quy_chinh_xac`. Mảng số nguyên hoặc `float64` của numpy cũng đưa thẳng vào được.
+
+File CSV cần:
+
+- Dòng đầu là tiêu đề, ví dụ `x,y`. Thiếu tiêu đề thì chương trình báo lỗi, không lặng lẽ bỏ mất điểm đầu tiên.
+- Các cột cách nhau bằng dấu phẩy, cột cuối là y.
+- Số viết dạng `0.1`, `1/3`, `-2` hoặc `2.5e-4`, số mũ nhiều nhất là 999.
 
 ### Docker
 
@@ -64,7 +70,7 @@ Lần đầu mất vài phút để tải và dựng ảnh, khoảng 1 GB. Sửa
 
 - Giao diện hiện trong trình duyệt và chỉ máy đang chạy Docker mở được. Gõ `thoat` trong cửa sổ hoặc bấm Ctrl+C ở terminal để dừng.
 - Muốn xem dữ liệu của mình thì bỏ file CSV vào `hoi_quy_chinh_xac/du_lieu/` rồi chạy lại `docker compose up`.
-- File cho Z3 và Lean mà `bao-cao` ghi ra nằm lại trên máy, trong `hoi_quy_chinh_xac/chung_minh/`.
+- File cho Z3 và Lean mà `bao-cao` ghi ra nằm lại trên máy, trong `hoi_quy_chinh_xac/chung_minh/`. Hai CSV trùng tên thì file của bộ sau có thêm `_2`.
 - Ảnh có Z3 nhưng không có Lean, vì riêng Lean đã chiếm 3,3 GB. Gõ `lean` thì chỉ ví dụ 4 điểm có kết quả đã lưu. Ảnh cũng không chứa số liệu NIST.
 
 ### M7 – Giao diện
@@ -90,7 +96,7 @@ Cửa sổ dùng như terminal và có ba trang. **Trước và sau** đặt ngh
 | F11 | toàn màn hình, chữ to lên cho máy chiếu. Esc để thoát. |
 | `giup`, `thoat` | danh sách lệnh, đóng cửa sổ |
 
-Trên macOS, dùng Cmd thay cho Ctrl trong bảng trên và Ctrl Cmd F thay cho F11.
+Trên macOS, dùng Cmd thay cho Ctrl trong bảng trên và Ctrl Cmd F thay cho F11. Riêng lăn chuột thì vẫn giữ Ctrl.
 
 Cửa sổ dùng `tkinter` của thư viện chuẩn. Trên Windows và macOS, bộ cài từ python.org đã kèm sẵn. Python của Homebrew cần thêm `brew install python-tk@3.14` (đổi 3.14 thành phiên bản đang dùng). Trên Ubuntu cần `sudo apt install python3-tk`.
 
@@ -379,9 +385,9 @@ Mọi file `.py` phải qua quy tắc chung trước, rồi mới kiểm đặc 
 | File | Phải có |
 |---|---|
 | `__init__.py` | `from hoi_quy_chinh_xac import doc, du_hang_cot, giai, hoi_quy, kiem_chung` phải dùng được |
-| `giai_he.py` | `giai(A, b)`: giải A·w = b, trả list `Fraction` |
+| `giai_he.py` | `giai(A, b)`: giải A·w = b, trả list `Fraction`. `phan_so(x)`: đổi mọi số vào thành `Fraction`, kể cả số nguyên 64 bit của numpy |
 | `hoi_quy.py` | `hoi_quy(rows)` nhận các hàng x₁ … xₖ, y và trả w = [hệ số chặn, w₁, …, wₖ]. Các hàng khác số cột gây lỗi `ValueError`. |
-| `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction` và báo `ValueError` kèm số dòng nếu số cột khác tiêu đề. |
+| `nhap_du_lieu.py` | `doc(tep)` bỏ qua dòng trống, đọc các ô dữ liệu thành `Fraction`. File thiếu tiêu đề, hàng sai số cột hoặc ô không phải số thì báo `ValueError` kèm số dòng. `doc_so(chu)` đổi một ô, từ chối số mũ từ 1000 trở lên. |
 | `main.py` | Khi không có tham số, giải và kiểm chứng ví dụ 4 điểm trước các CSV trong `du_lieu/`, báo nghiệm có duy nhất không, ghi file cho Z3 và Lean vào `chung_minh/`, kiểm quy tắc của nhóm rồi chạy `kiem_tra.py`. Thêm tên file CSV sau lệnh để thử dữ liệu khác. Thoát với mã 1 khi có phần chưa đạt. |
 | `trang.py` | Các trang trả về chữ nên không cần cửa sổ để kiểm. Trang 1 có nghiệm của cả hai bên kèm kết quả kiểm chứng, bước khử cuối trùng nghiệm, trang 3 có Xᵀr = 0. Lệnh `z3` và `lean` chạy ở luồng riêng cho bộ đang xem. |
 | `giao_dien.py` | Nạp được cả khi máy thiếu `tkinter`. Mọi kiểu chữ trong `trang.py` đều có màu. |

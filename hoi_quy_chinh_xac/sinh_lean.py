@@ -6,10 +6,9 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
-from fractions import Fraction
 from pathlib import Path
 
-from hoi_quy_chinh_xac.giai_he import giai
+from hoi_quy_chinh_xac.giai_he import giai, phan_so
 from hoi_quy_chinh_xac.hoi_quy import chuyen_vi, hoi_quy, ma_tran_X, tich_vo_huong, vector_y
 from hoi_quy_chinh_xac.sinh_smt2 import BON_DIEM, ma_sha256
 
@@ -178,7 +177,7 @@ def sinh_lean(rows, w):
     p = len(X[0])
     w = list(w)
     assert len(w) == p, f"sinh_lean: w có {len(w)} phần tử, cần {p}"
-    w = [Fraction(x) for x in w]
+    w = [phan_so(x) for x in w]
     diem = list(zip(X, vector_y(rows), strict=True))
     sse = sum((tich_vo_huong(x, w) - y) ** 2 for x, y in diem)
 
@@ -260,6 +259,9 @@ def main():
         ket_luan, phien_ban, dau_ra = chay_lean(tep.read_text(encoding="utf-8"))
     except FileNotFoundError:
         print("chưa kiểm vì không tìm thấy chương trình lean trong PATH.")
+        return 1
+    except OSError as loi:
+        print(f"chưa kiểm vì máy không cho chạy lean. {loi}")
         return 1
     except subprocess.TimeoutExpired:
         print("chưa kiểm vì Lean quá giờ.")

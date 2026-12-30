@@ -28,7 +28,7 @@ from hoi_quy_chinh_xac.doi_chieu_chuan_hoa import chuan_hoa, ve_thang_goc
 from hoi_quy_chinh_xac.giai_he import giai
 from hoi_quy_chinh_xac.hoi_quy import hoi_quy
 from hoi_quy_chinh_xac.chung_chi import du_hang_cot, kiem_chung
-from hoi_quy_chinh_xac.nhap_du_lieu import doc
+from hoi_quy_chinh_xac.nhap_du_lieu import doc, doc_so
 from hoi_quy_chinh_xac.kiem_rang_buoc import kiem_tra_tep
 from hoi_quy_chinh_xac.sinh_lean import sinh_lean
 
@@ -224,6 +224,28 @@ def test_hang_lech_so_cot():
         assert isinstance(bat_loi(du_hang_cot, lech_cot), ValueError), "du_hang_cot: hàng lệch số cột phải báo lỗi"
 
 
+class So64(int):
+    """Số nguyên 64 bit như np.int64: kết quả quá cỡ thì mất phần trên mà không báo. Test không được import numpy."""
+    numerator = property(lambda so: so)
+    denominator = property(lambda so: So64(1))
+    cat = staticmethod(lambda so: So64((so + 2**63) % 2**64 - 2**63))
+    __mul__ = __rmul__ = lambda a, b: So64.cat(int(a) * int(b))
+    __add__ = __radd__ = lambda a, b: So64.cat(int(a) + int(b))
+    __sub__ = lambda a, b: So64.cat(int(a) - int(b))
+    __rsub__ = lambda a, b: So64.cat(int(b) - int(a))
+    __floordiv__ = lambda a, b: So64.cat(int(a) // int(b))
+
+
+def test_mang_so_nguyen_64_bit_khong_lam_tran_so():
+    bo = [[46, 36, 11, 74], [54, 80, 34, 87], [19, 24, 7, 23], [93, 43, 69, 37], [76, 34, 86, 71]]
+    bo_64 = [[So64(x) for x in hang] for hang in bo]
+    w = hoi_quy(bo)
+    assert hoi_quy(bo_64) == w and kiem_chung(bo_64, w) is True
+    lon = 3 * 10**9
+    assert giai([[So64(lon), So64(1)], [So64(1), So64(lon)]], [So64(lon), So64(0)]) == giai([[lon, 1], [1, lon]], [lon, 0])
+    assert kiem_chung([[0, lon], [lon, 0]], [So64(lon), So64(-1)]) is True
+
+
 # ---------- nhap_du_lieu.py ----------
 # tmp_path là thư mục tạm Pytest tự tạo riêng cho từng test, chỉ cần ghi tên nó làm tham số.
 
@@ -266,6 +288,42 @@ def test_doc_hang_thieu_cot(tmp_path):
     tep.write_text("x,y\n1\n", encoding="utf-8")
     loi = bat_loi(doc, tep)
     assert isinstance(loi, ValueError) and "dòng 2" in str(loi), "doc: hàng thiếu cột phải báo lỗi ở dòng 2"
+
+
+# File thiếu dòng tiêu đề mà vẫn nhận thì điểm đầu tiên mất, và nghiệm sai vẫn được báo ĐÚNG
+def test_doc_thieu_tieu_de(tmp_path):
+    tep = tmp_path / "a.csv"
+    for noi_dung, dong in (("0,1\n1,2\n2,2\n3,4\n", 1), ("\n1/2, -3e2\n1,2\n", 2), ("5\n6\n", 1)):
+        tep.write_text(noi_dung, encoding="utf-8")
+        loi = bat_loi(doc, tep)
+        assert isinstance(loi, ValueError) and "tiêu đề" in str(loi) and f"dòng {dong}" in str(loi), noi_dung
+    tep.write_text("2000,y\n1,2\n", encoding="utf-8")   # có một ô chữ thì vẫn là tiêu đề
+    assert doc(tep) == [[F(1), F(2)]]
+
+
+def test_doc_so_tu_choi_so_mu_qua_lon():
+    # 1e999999999 có một tỉ chữ số, tính ra thì treo máy.
+    for so in ("1E+1000", "-2.5e-1000", "1e1_000", "1e0001000", " 1e99999 ", "1e999999999", "1e" + "9" * 5000):
+        loi = bat_loi(doc_so, so)
+        assert isinstance(loi, ValueError) and "số mũ" in str(loi) and len(str(loi)) < 200, so[:20]
+    assert doc_so(" 1e999 ") == F(10**999) and doc_so("-1e-0999") == F(-1, 10**999)
+    assert [doc_so(so) for so in ("0.1", "1/3", "-3", "2.5E-4", "1_000")] == [F(1, 10), F(1, 3), -3, F(1, 4000), 1000]
+
+
+def test_doc_o_khong_phai_so_thi_bao_dung_dong(tmp_path):
+    tep = tmp_path / "a.csv"
+    for o, can in (("", "không đọc được số ''"), ("abc", "không đọc được số 'abc'"), ("1/0", "mẫu bằng 0"),
+                   ("nan", "không đọc được số 'nan'"), ("1e5000", "số mũ")):
+        tep.write_text(f"x,y\n1,2\n\n3,{o}\n", encoding="utf-8")
+        loi = bat_loi(doc, tep)
+        assert isinstance(loi, ValueError) and "dòng 4" in str(loi) and can in str(loi), o
+
+
+def test_doc_dau_cham_phay_thi_chi_cach_sua(tmp_path):
+    tep = tmp_path / "a.csv"
+    tep.write_text("x;y\n0,1;1\n1,5;2\n", encoding="utf-8")
+    loi = bat_loi(doc, tep)
+    assert isinstance(loi, ValueError) and "dấu chấm phẩy" in str(loi)
 
 
 # ---------- kiem_rang_buoc.py ----------
@@ -344,6 +402,17 @@ def test_kiem_tra_tep_khong_bat_nham_ten(tmp_path):
         "tao = dict\ntao = list\ntao()\n"
         "b.hash('dict()')  # import pytest\n", encoding="utf-8")
     assert kiem_tra_tep(tep) == []
+
+
+def test_kiem_tra_tep_bi_danh_khi_gan_co_dau_sao(tmp_path):
+    tep = tmp_path / "sao.py"
+    for gan in ("D, *con = dict, 1, 2", "*con, D = 1, 2, dict", "a, *con, D = 1, 2, 3, dict", "[D, *con] = [dict]", "x = D, *con = dict, 1"):
+        tep.write_text(f"{gan}\nD()\n", encoding="utf-8")
+        assert kiem_tra_tep(tep) == ["dòng 2: gọi dict()"], gan
+    # Biến có dấu * là list, và gán lại thì bí danh cũ hết hiệu lực.
+    for ma in ("a, *D = 1, dict\nD()", "D = dict\nD, x = f()\nD()", "D = dict\n*D, x = 1, 2\nD()", "D = (dict, set)\nD()"):
+        tep.write_text(ma + "\n", encoding="utf-8")
+        assert kiem_tra_tep(tep) == [], ma
 
 
 def test_kiem_tra_tep_bao_dung_dong_va_thu_tu(tmp_path):
@@ -465,6 +534,20 @@ def test_main_ghi_file_cho_z3_va_lean(tmp_path, monkeypatch, capsys):
     assert main.chay([bon_diem]) == [] and "bon_diem.smt2" not in capsys.readouterr().out, "chỉ ghi khi được yêu cầu"
 
 
+def test_main_hai_tep_trung_ten_khong_ghi_de_nhau(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "kiem_quy_tac_du_an", lambda: True)
+    tep = []
+    for thu_muc, ten, y in (("a", "so.csv", 101), ("b", "So.csv", 202), ("c", "so_2.csv", 303), ("d", "so.csv", 404)):
+        (tmp_path / thu_muc).mkdir()
+        tep.append(tmp_path / thu_muc / ten)
+        tep[-1].write_text(f"x,y\n0,{y}\n1,2\n2,5\n", encoding="utf-8")
+    assert main.chay(tep, tmp_path / "ra") == []
+    cac_file = sorted((tmp_path / "ra").glob("*.smt2"))
+    ten_thuong = [p.name.lower() for p in cac_file]
+    assert len(cac_file) == 4 and all(ten_thuong.count(ten) == 1 for ten in ten_thuong)   # Windows và macOS không phân biệt hoa thường
+    assert sorted(re.search(r"binh_phuong \(- .* (\d+)\)\)", p.read_text(encoding="utf-8"))[1] for p in cac_file) == ["101", "202", "303", "404"]
+
+
 def test_main_khong_ghi_duoc_file_thi_chi_bao(tmp_path, capsys):
     """Nghiệm vẫn đúng dù thư mục không cho ghi, nên không được tính là chưa đạt."""
     tep, cho_ghi = tmp_path / "bon_diem.csv", tmp_path / "chung_minh"
@@ -545,6 +628,12 @@ def test_chuan_hoa_float_mat_phan_biet_giua_cac_diem():
 def test_float_bao_tran_khi_binh_phuong_x():
     rows = [[-10**155, 1], [10**155, 2]]
     assert isinstance(bat_loi(hoi_quy_float, rows), ValueError)
+
+
+def test_float_bao_tran_khi_so_qua_lon():
+    for giai_float in (hoi_quy_float, ch._float_chuan_hoa):
+        loi = bat_loi(giai_float, [[F(10**400), F(1)], [F(1), F(2)]])
+        assert isinstance(loi, ValueError) and "Tràn số" in str(loi)
 
 
 def test_doi_chieu_csv_tiep_tuc_sau_tep_hong(tmp_path, monkeypatch):
@@ -778,8 +867,8 @@ def test_smt2_tep_va_bao_cao_khop_nhau(tmp_path):
 def _hoi_z3(rows, w):
     try:
         tra_loi, phien_ban = smt.chay_z3(smt.sinh_smt2(rows, w))
-    except FileNotFoundError:
-        raise unittest.SkipTest("Không có chương trình z3 trong PATH") from None
+    except OSError as loi:   # chưa cài, hoặc máy không cho chạy
+        raise unittest.SkipTest(f"Không chạy được z3: {loi}") from None
     assert re.search(r"\d+\.\d+", phien_ban)
     return tra_loi
 
@@ -837,7 +926,7 @@ def test_smt2_chay_duoc_trong_thu_muc_co_dau(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(smt, "THU_MUC_Z3", tmp_path / "Nguyễn Ngọc Duy")
     ma = smt.main()
     da_in = capsys.readouterr()
-    "không tìm thấy" in da_in.out and _bo_qua("Không có chương trình z3 trong PATH")
+    any(cau in da_in.out for cau in ("không tìm thấy", "không cho chạy")) and _bo_qua("Không chạy được z3")
     assert ma == 0, da_in
 
 
@@ -850,7 +939,7 @@ def test_smt2_chua_kiem_giu_nguyen_ket_qua(tmp_path, monkeypatch, capsys):
         raise loi
 
     monkeypatch.setattr(smt, "chay_z3", khong_chay_duoc)
-    for loi in (FileNotFoundError("z3"), subprocess.TimeoutExpired("z3", 60)):
+    for loi in (FileNotFoundError("z3"), PermissionError("z3"), subprocess.TimeoutExpired("z3", 60)):
         assert smt.main() == 1
         assert "chưa kiểm" in capsys.readouterr().out
         assert tep.read_bytes() == b"ket qua cu\r\n"
@@ -932,6 +1021,15 @@ def test_doi_nist_tu_choi_sai_ma_va_thieu_dong(tmp_path):
         goc.write_bytes(mau)
         loi = bat_loi(nist.doi_tep, goc, csv_moi, 1, hashlib.sha256(mau).hexdigest())
         assert isinstance(loi, ValueError) and csv_moi.read_bytes() == b"giu nguyen"
+
+
+def test_doi_nist_moi_o_phai_la_so(tmp_path):
+    goc, dich = tmp_path / "Thu.dat", tmp_path / "thu.csv"
+    for hang in ("5 abc", "abc 5", "1 2 abc", "1 2 3 4 abc"):
+        goc.write_bytes(f"Data (lines 2 to 2)\n{hang}\n".encode("ascii"))
+        ma = hashlib.sha256(goc.read_bytes()).hexdigest()
+        loi = bat_loi(nist.doi_tep, goc, dich, 1, ma)
+        assert isinstance(loi, ValueError) and "'abc'" in str(loi) and not dich.exists(), hang
 
 
 def test_doi_nist_tiep_tuc_sau_bo_loi(tmp_path, monkeypatch, capsys):

@@ -11,6 +11,7 @@ from itertools import groupby
 from pathlib import Path
 
 from hoi_quy_chinh_xac.doi_chieu_float import _in_so, bao_loi, chay, hoi_quy_float
+from hoi_quy_chinh_xac.giai_he import phan_so
 from hoi_quy_chinh_xac.hoi_quy import hoi_quy, vector_y
 from hoi_quy_chinh_xac.main import _hien_thi, ghi_vi_du, tong_binh_phuong_sai_so
 
@@ -34,7 +35,7 @@ def vi_du_cong():
 
 def mse(rows, w):
     """MSE = SSE / số điểm. Nghiệm float cũng được chấm bằng phân số nên không mất chữ số nào."""
-    return tong_binh_phuong_sai_so(rows, list(map(Fraction, w))) / len(rows)
+    return tong_binh_phuong_sai_so(rows, list(map(phan_so, w))) / len(rows)
 
 
 def r2(rows, w):
@@ -78,13 +79,13 @@ def cham_float(rows, k):
 
 def them_bac(rows, bac):
     """Đổi các hàng x, y thành x, x², …, x^bac, y."""
-    return [[Fraction(x) ** j for j in range(1, bac + 1)] + [y] for x, y in rows]
+    return [[phan_so(x) ** j for j in range(1, bac + 1)] + [y] for x, y in rows]
 
 
 def lay_x_y(rows):
     """Ngược với them_bac: rút các hàng x, x², …, y về x, y."""
     len(rows[0]) >= 2 or bao_loi("cần ít nhất một biến x")
-    x_y = [[Fraction(hang[0]), hang[-1]] for hang in rows]
+    x_y = [[phan_so(hang[0]), hang[-1]] for hang in rows]
     du = [[*map(Fraction, hang[:-1]), hang[-1]] for hang in rows]
     them_bac(x_y, len(rows[0]) - 1) == du or bao_loi("các biến không phải luỹ thừa của cùng một x")
     return x_y

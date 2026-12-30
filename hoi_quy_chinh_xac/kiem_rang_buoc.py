@@ -9,6 +9,7 @@ Riêng hash() được phép dùng.
 import ast
 import re
 import sys
+from itertools import takewhile, zip_longest
 
 # Các loại nút cú pháp bị cấm, kèm mô tả để in ra khi gặp.
 NUT_CAM = (
@@ -62,6 +63,17 @@ def _chuoi(nut):
     return isinstance(nut, ast.Constant) and isinstance(nut.value, str) and nut.value or ""
 
 
+def _ghep_bien(bien, ten):
+    """Ghép từng biến bên trái dấu = với tên bên phải. Biến có dấu * gom thành list nên không là bí danh của gì."""
+    truoc = len(list(takewhile(lambda b: not isinstance(b, ast.Starred), bien)))
+    sau = bien[truoc + 1:]
+    return [
+        *zip_longest(bien[:truoc], ten[:truoc]),
+        *((b.value, "") for b in bien[truoc:truoc + 1]),
+        *zip_longest(sau, ten[max(truoc, len(ten) - len(sau)):][:len(sau)]),
+    ]
+
+
 class _KiemTen(ast.NodeVisitor):
     """Theo dõi tên gói và bí danh đơn giản, ví dụ 'import builtins as b' và 'D = b.dict'."""
 
@@ -109,18 +121,15 @@ class _KiemTen(ast.NodeVisitor):
         isinstance(dich, ast.Name) and self.bi_danh.append((dich.id, ten or ""))
 
     def visit_Assign(self, nut):
-        # D = dict, D = S = set hoặc D, S = dict, set.
+        # D = dict, D = S = set, D, S = dict, set hoặc D, *con = dict, 1, 2.
         nhom = (ast.Tuple, ast.List)
-        tach = isinstance(nut.value, nhom) and all(
-            isinstance(d, nhom) and len(d.elts) == len(nut.value.elts) for d in nut.targets
-        )
-
-        def thanh_phan(n):
-            return tach and n.elts or [n]
-
-        ten = [self.visit(v) for v in thanh_phan(nut.value)]
+        la_nhom = isinstance(nut.value, nhom)
+        ten = [self.visit(v) for v in la_nhom and nut.value.elts or [nut.value]]
         for dich in nut.targets:
-            for d, t in zip(thanh_phan(dich), ten, strict=True):
+            bien = isinstance(dich, nhom) and dich.elts or [dich]
+            # Một bên là nhóm, bên kia thì không, như D, x = f(): không biết từng biến nhận gì.
+            biet = [[], ten][isinstance(dich, nhom) == la_nhom]
+            for d, t in _ghep_bien(bien, biet):
                 self._gan(d, t)
 
     def visit_AnnAssign(self, nut):
