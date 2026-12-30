@@ -303,11 +303,13 @@ def test_doc_thieu_tieu_de(tmp_path):
 
 def test_doc_so_tu_choi_so_mu_qua_lon():
     # 1e999999999 có một tỉ chữ số, tính ra thì treo máy.
-    for so in ("1E+1000", "-2.5e-1000", "1e1_000", "1e0001000", " 1e99999 ", "1e999999999", "1e" + "9" * 5000):
+    for so in ("1E+1000", "-2.5e-1000", "1e0001000", " 1e99999 ", "1e999999999", "1e" + "9" * 5000):
         loi = bat_loi(doc_so, so)
         assert isinstance(loi, ValueError) and "số mũ" in str(loi) and len(str(loi)) < 200, so[:20]
     assert doc_so(" 1e999 ") == F(10**999) and doc_so("-1e-0999") == F(-1, 10**999)
-    assert [doc_so(so) for so in ("0.1", "1/3", "-3", "2.5E-4", "1_000")] == [F(1, 10), F(1, 3), -3, F(1, 4000), 1000]
+    assert [doc_so(so) for so in ("0.1", "1/3", "-3", "2.5E-4", "+7")] == [F(1, 10), F(1, 3), -3, F(1, 4000), 7]
+    for so in ("1_000", "1e1_000", "1/2/3", "--1", ""):   # Python 3.10 không hiểu 1_000, nên bản nào cũng từ chối
+        assert "không đọc được số" in str(bat_loi(doc_so, so)), so
 
 
 def test_doc_o_khong_phai_so_thi_bao_dung_dong(tmp_path):

@@ -23,7 +23,8 @@ def doc_so(chu):
     """Đổi chữ như 0.1, 1/3, -2, 2.5e-4 thành Fraction đúng tuyệt đối. Không đổi được thì ném ValueError."""
     chu = chu.strip()
     ngan = repr(chu[:30] + "…" * (len(chu) > 30))
-    SO_MU_QUA_LON.fullmatch(chu.replace("_", "")) and _bao_loi(f"số {ngan} có số mũ quá lớn, chỉ nhận tới 999")
+    SO_MU_QUA_LON.fullmatch(chu) and _bao_loi(f"số {ngan} có số mũ quá lớn, chỉ nhận tới 999")
+    "_" in chu and _bao_loi(f"không đọc được số {ngan}")   # 1_000 thì chỉ Python từ 3.11 mới hiểu
     try:
         return Fraction(chu)
     except ZeroDivisionError:
