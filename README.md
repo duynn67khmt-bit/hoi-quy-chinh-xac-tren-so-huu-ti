@@ -1,6 +1,13 @@
-# Hồi quy chính xác trên số hữu tỉ
+# Hồi Quy Chính Xác Trên Số Hữu Tỉ
 
-**VI** | [EN](README.en.md) · [Giấy phép MIT](LICENSE) · [Python 3.10+](pyproject.toml) · [Linux / Windows / macOS](.github/workflows/)
+[🇻🇳 Tiếng Việt](README.md) | [🇬🇧 English](README.en.md)
+
+![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![lean](https://img.shields.io/badge/Lean-4-2ea44f)
+
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Docker-6f42c1)
+
+[![license](https://img.shields.io/badge/license-MIT-d97706)](LICENSE)
 
 ## Mô tả
 

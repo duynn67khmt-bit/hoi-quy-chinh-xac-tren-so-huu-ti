@@ -1,6 +1,13 @@
-# Exact regression over the rational numbers
+# Exact Linear Regression over Rational Numbers
 
-[VI](README.md) | **EN** · [MIT License](LICENSE) · [Python 3.10+](pyproject.toml) · [Linux / Windows / macOS](.github/workflows/)
+[🇻🇳 Tiếng Việt](README.md) | [🇬🇧 English](README.en.md)
+
+![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![lean](https://img.shields.io/badge/Lean-4-2ea44f)
+
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Docker-6f42c1)
+
+[![license](https://img.shields.io/badge/license-MIT-d97706)](LICENSE)
 
 ## Description
 
@@ -8,7 +15,7 @@ Given a CSV file or a list of rows in Python, the library fits a linear model th
 
 ## Requirements
 
-The library requires **Python 3.10 or later** and uses only the standard library. The graphical interface needs Tk and a display.
+You need **Python 3.10 or later**. The regression core uses only the standard library. The graphical interface needs Tk and a display.
 
 | Operating system in CI | Python versions in the test matrix |
 |---|---|
@@ -30,7 +37,7 @@ python3 -m hoi_quy_chinh_xac.main
 python3 -m pytest -q -rs
 ```
 
-With no arguments, `main` runs the **(0,1), (1,2), (2,2), (3,4)** example first, then reads the CSV files in `hoi_quy_chinh_xac/du_lieu/`. For these four points, the intercept and slope are `w0 = w1 = 9/10` and `SSE = 7/10`.
+With no arguments, `main` runs the **(0,1), (1,2), (2,2), (3,4)** example first, then reads the CSV files in `hoi_quy_chinh_xac/du_lieu/`. For these four points, the intercept and slope are equal (`w0 = w1 = 9/10`), and the sum of squared errors is `SSE = 7/10`.
 
 **Excerpt from the run (original Vietnamese)**
 
@@ -44,7 +51,7 @@ Bộ dữ liệu: vi_du_4_diem.csv
   Kiểm chứng : Xᵀ(Xw − y) = 0 ĐÚNG
 ```
 
-To try a different dataset, run [sample.csv](examples/sample.csv) with `python3 -m hoi_quy_chinh_xac.main examples/sample.csv`.
+To run only the points in [sample.csv](examples/sample.csv), use `python3 -m hoi_quy_chinh_xac.main examples/sample.csv`.
 
 ## Use as a library
 
@@ -60,13 +67,13 @@ print(*w)                    # 9/10 9/10
 print(kiem_chung(rows, w))   # True
 ```
 
-To read a CSV, import `doc` from `hoi_quy_chinh_xac`. Use UTF-8, a header row and comma-separated columns. In Python, pass `"0.1"` to preserve the exact value `1/10`.
+The `doc` function in `hoi_quy_chinh_xac` reads UTF-8 CSV files with a header row and comma-separated columns. When entering data directly in Python, use the string `"0.1"` to preserve the exact value `1/10`.
 
 ## Verify a solution
 
 `kiem_chung` checks **Xᵀ(Xw − y) = 0** using fractions. This condition establishes that the SSE is minimal. If the columns of X are linearly independent (`du_hang_cot` returns `True`), the solution is unique.
 
-For the four-point example, `main` writes two files to `hoi_quy_chinh_xac/chung_minh/`. Check either file from the repository root.
+For the four-point example, `main` writes two files to `hoi_quy_chinh_xac/chung_minh/`. From the repository root, run the command for the tool you have installed.
 
 ```bash
 z3 hoi_quy_chinh_xac/chung_minh/vi_du_4_diem.smt2
@@ -82,8 +89,8 @@ z3 hoi_quy_chinh_xac/chung_minh/vi_du_4_diem.smt2
 
 ```text
 .
-├── hoi_quy_chinh_xac/           # Python package
-│   ├── main.py                  # Command-line entry point
+├── hoi_quy_chinh_xac/           # Main Python package
+│   ├── main.py                  # Run the example and process CSV files
 │   ├── nhap_du_lieu.py          # Read CSV values as fractions
 │   ├── hoi_quy.py               # Build the normal equations
 │   ├── giai_he.py               # Gauss–Jordan elimination
@@ -105,7 +112,7 @@ z3 hoi_quy_chinh_xac/chung_minh/vi_du_4_diem.smt2
 ├── rational_regression/         # Reference implementation
 ├── tests/                       # Tests for the reference implementation
 ├── cong_cu/                     # Project checks and SHA-256 verification
-├── khoa/                        # Checksums of locked files
+├── khoa/                        # SHA-256 checksums of locked files
 ├── .github/workflows/           # CI workflows
 ├── Dockerfile                   # Docker image build instructions
 ├── compose.yaml                 # Docker Compose configuration
@@ -123,7 +130,7 @@ See the [pseudocode](MA_GIA.md), [project checks](cong_cu/cham.py) and [Docker c
 ## Limitations
 
 - Fraction arithmetic is usually slower than `float`, especially as numerators and denominators grow.
-- The solver handles models that are linear in their coefficients and have a unique least-squares solution. If X lacks full column rank, `main` reports this and skips that dataset.
+- The solver supports only linear regression with a unique solution. If X lacks full column rank, `main` reports this and skips the solving step.
 - In our test on the NIST Filip dataset, Z3 4.13.3 reached the 60-second limit without a conclusion.
 
 ## Authors and license
